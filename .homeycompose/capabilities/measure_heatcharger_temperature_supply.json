@@ -1,0 +1,19 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Heating supply",
+    "nl": "Aanvoer cv"
+  },
+  "description": "hc.distributionSystemSupplyTemperature (degrees Celsius).",
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "icon": "assets/icons/heatcharger-water-out.svg",
+  "units": {
+    "en": "°C",
+    "nl": "°C"
+  },
+  "decimals": 1,
+  "step": 0.01,
+  "insights": true
+}

@@ -1,0 +1,47 @@
+{
+  "title": {
+    "en": "Heating pressure drops below",
+    "nl": "Druk cv-water zakt onder"
+  },
+  "titleFormatted": {
+    "en": "Heating pressure drops below [[pressure]] bar",
+    "nl": "Druk cv-water zakt onder [[pressure]] bar"
+  },
+  "hint": {
+    "en": "Starts once when the pressure has stayed below the chosen value for one minute without interruption. A single low reading does not start the flow.",
+    "nl": "Start één keer wanneer de druk een minuut onafgebroken onder de gekozen waarde is gebleven. Eén lage meting start de flow niet."
+  },
+  "tokens": [
+    {
+      "name": "pressure",
+      "type": "number",
+      "title": {
+        "en": "Pressure (bar)",
+        "nl": "Druk (bar)"
+      },
+      "example": 1.1
+    }
+  ],
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=quatt_heatcharger"
+    },
+    {
+      "name": "pressure",
+      "type": "number",
+      "title": {
+        "en": "Pressure (bar)",
+        "nl": "Druk (bar)"
+      },
+      "min": 0,
+      "max": 4,
+      "step": 0.1,
+      "placeholder": {
+        "en": "1.2",
+        "nl": "1,2"
+      }
+    }
+  ]
+}

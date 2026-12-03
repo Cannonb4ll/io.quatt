@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-primary: linear-gradient(135deg, #071413 0%, #0a1f1c 100%);
+      --text-primary: #ffffff;
+      --text-secondary: rgba(255, 255, 255, 0.55);
+      --text-muted: rgba(255, 255, 255, 0.4);
+      --accent-green: #D9FF5C;
+      --accent-orange: #ff6933;
+      --card-bg: rgba(255, 255, 255, 0.05);
+      --card-border: rgba(255, 255, 255, 0.08);
+      --tank-border: rgba(255, 255, 255, 0.25);
+      --pill-idle-bg: rgba(255, 255, 255, 0.08);
+      --pill-idle-color: rgba(255, 255, 255, 0.7);
+      --pill-charge-bg: rgba(255, 105, 51, 0.15);
+      --pill-charge-color: #ff6933;
+      --pill-discharge-bg: rgba(217, 255, 92, 0.12);
+      --pill-discharge-color: #D9FF5C;
+      --badge-bg: rgba(255, 255, 255, 0.1);
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg-primary: #ffffff;
+        --text-primary: #2c2418;
+        --text-secondary: #5c4d3a;
+        --text-muted: #8a7a64;
+        --accent-green: #3d7a4a;
+        --accent-orange: #c45a2c;
+        --card-bg: rgba(139, 119, 91, 0.08);
+        --card-border: rgba(139, 119, 91, 0.15);
+        --tank-border: rgba(92, 77, 58, 0.35);
+        --pill-idle-bg: rgba(139, 119, 91, 0.12);
+        --pill-idle-color: #5c4d3a;
+        --pill-charge-bg: rgba(196, 90, 44, 0.12);
+        --pill-charge-color: #c45a2c;
+        --pill-discharge-bg: rgba(61, 122, 74, 0.12);
+        --pill-discharge-color: #3d7a4a;
+        --badge-bg: rgba(139, 119, 91, 0.14);
+      }
+    }
+
+    html, body { height: 100%; overflow: hidden; touch-action: pan-y; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+    }
+
+    .widget { height: 100%; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+
+    .header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .title { font-size: 13px; font-weight: 600; color: var(--text-secondary); letter-spacing: 0.02em; }
+    .pill {
+      font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
+      background: var(--pill-idle-bg); color: var(--pill-idle-color);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 65%;
+    }
+    .pill.charging { background: var(--pill-charge-bg); color: var(--pill-charge-color); }
+    .pill.discharging { background: var(--pill-discharge-bg); color: var(--pill-discharge-color); }
+
+    .main { flex: 1; display: flex; align-items: center; gap: 16px; min-height: 0; }
+
+    .shower { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+    .shower-value { font-size: 44px; font-weight: 700; line-height: 1; }
+    .shower-value small { font-size: 16px; font-weight: 600; color: var(--text-secondary); margin-left: 4px; }
+    .shower-label { font-size: 12px; color: var(--text-secondary); }
+    .badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+    .badge { font-size: 10px; font-weight: 600; padding: 3px 8px; border-radius: 6px; background: var(--badge-bg); }
+    .badge.hot { background: var(--pill-charge-bg); color: var(--pill-charge-color); }
+
+    .tank-wrap { display: flex; align-items: stretch; gap: 10px; height: 132px; }
+    .tank {
+      width: 46px; border: 2px solid var(--tank-border); border-radius: 12px; padding: 4px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .layer { flex: 1; border-radius: 6px; background: var(--badge-bg); transition: background 0.6s ease; }
+    .temps { display: flex; flex-direction: column; justify-content: space-around; }
+    .temp { display: flex; flex-direction: column; }
+    .temp-value { font-size: 15px; font-weight: 700; }
+    .temp-label { font-size: 10px; color: var(--text-muted); }
+
+    .footer {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+      background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 8px 10px;
+    }
+    .metric { display: flex; flex-direction: column; min-width: 0; }
+    .metric-value { font-size: 14px; font-weight: 700; white-space: nowrap; }
+    .metric-label { font-size: 10px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .loading, .error {
+      height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 6px; font-size: 13px; color: var(--text-secondary); text-align: center; padding: 16px;
+    }
+    .error-icon { font-size: 22px; }
+  </style>
+</head>
+<body>
+  <div class="widget" id="content">
+    <div class="loading">Loading...</div>
+  </div>
+
+  <script>
+    function onHomeyReady(Homey) {
+      const contentEl = document.getElementById('content');
+      const deviceIds = Homey.getDeviceIds();
+      Homey.ready({ height: 260 });
+
+      const lang = (navigator.language || 'en').substring(0, 2) === 'nl' ? 'nl' : 'en';
+      const i18n = {
+        en: {
+          showerMinutes: 'shower minutes left', top: 'top', middle: 'middle', bottom: 'bottom',
+          charger: 'HeatCharger', element: 'Element', pressure: 'Pressure', on: 'on', off: 'off', mode: 'Mode',
+          boost: 'Boost', antilegionella: 'Anti-legionella', unknown: 'Unknown',
+          noDevice: 'No device selected', configure: 'Configure the widget to select a Quatt HeatBattery',
+          connectionError: 'Connection error', couldNotReach: 'Could not reach the device', loading: 'Loading...',
+          noCharger: 'Add the HeatCharger for its power and the pressure'
+        },
+        nl: {
+          showerMinutes: 'doucheminuten over', top: 'boven', middle: 'midden', bottom: 'onder',
+          charger: 'HeatCharger', element: 'Element', pressure: 'Druk', on: 'aan', off: 'uit', mode: 'Toestand',
+          boost: 'Boost', antilegionella: 'Anti-legionella', unknown: 'Onbekend',
+          noDevice: 'Geen apparaat geselecteerd', configure: 'Configureer de widget en kies een Quatt HeatBattery',
+          connectionError: 'Verbindingsfout', couldNotReach: 'Kon het apparaat niet bereiken', loading: 'Laden...',
+          noCharger: 'Voeg de HeatCharger toe voor zijn vermogen en de druk'
+        }
+      };
+      const t = i18n[lang];
+
+      contentEl.innerHTML = `<div class="loading">${t.loading}</div>`;
+
+      if (!deviceIds || deviceIds.length === 0) {
+        showError(t.noDevice, t.configure);
+        return;
+      }
+      const deviceId = deviceIds[0];
+
+      async function fetchAndRender() {
+        try {
+          render(await Homey.api('GET', `/${deviceId}`));
+        } catch (err) {
+          console.error('Failed to fetch HeatBattery status:', err);
+          showError(t.connectionError, (err && err.message) || t.couldNotReach);
+        }
+      }
+
+      // From cold to hot: blue, pale blue, pale amber, amber, red
+      const TEMPERATURE_COLORS = [
+        [25, [90, 150, 215]],
+        [35, [176, 200, 222]],
+        [42, [242, 208, 152]],
+        [50, [245, 160, 70]],
+        [60, [232, 93, 60]],
+      ];
+
+      function layerColor(value) {
+        if (value === null || value === undefined) return '';
+        const stops = TEMPERATURE_COLORS;
+        if (value <= stops[0][0]) return rgb(stops[0][1]);
+        for (let i = 1; i < stops.length; i++) {
+          if (value <= stops[i][0]) {
+            const [t0, c0] = stops[i - 1];
+            const [t1, c1] = stops[i];
+            const f = (value - t0) / (t1 - t0);
+            return rgb(c0.map((c, k) => c + (c1[k] - c) * f));
+          }
+        }
+        return rgb(stops[stops.length - 1][1]);
+      }
+
+      function rgb(c) {
+        return `rgb(${c.map(Math.round).join(',')})`;
+      }
+
+      function formatTemp(value) {
+        return value === null || value === undefined ? '--' : `${Number(value).toFixed(1)}°`;
+      }
+
+      function formatPower(value) {
+        if (value === null || value === undefined) return '--';
+        return value >= 1000 ? `${(value / 1000).toFixed(2)} kW` : `${Math.round(value)} W`;
+      }
+
+      function render(data) {
+        // A mode that the app does not know yet is shown as its number
+        const modeTitle = data.modeTitle ? data.modeTitle[lang] : (data.modeId === null ? t.unknown : `${t.mode} ${data.modeId}`);
+        const pillClass = data.charging ? 'charging' : (data.discharging ? 'discharging' : '');
+        const badges = [];
+        if (data.boost) badges.push(`<span class="badge hot">${t.boost}</span>`);
+        if (data.element) badges.push(`<span class="badge hot">${t.element} ${t.on}</span>`);
+        if (data.antilegionella) badges.push(`<span class="badge">${t.antilegionella}</span>`);
+
+        // Each device shows its own part: the HeatCharger (compressor, backup heater for central heating, standby)
+        // and the element for hot water in the HeatBattery (an estimate from the mode)
+        const elementMetric = `<div class="metric"><span class="metric-value">${formatPower(data.elementPower)}</span><span class="metric-label">${t.element}</span></div>`;
+        const footer = data.hasCharger ? `
+          <div class="footer">
+            <div class="metric"><span class="metric-value">${formatPower(data.chargerPower)}</span><span class="metric-label">${t.charger}</span></div>
+            ${elementMetric}
+            <div class="metric"><span class="metric-value">${data.pressure === null || data.pressure === undefined ? '--' : Number(data.pressure).toFixed(1) + ' bar'}</span><span class="metric-label">${t.pressure}</span></div>
+          </div>` : `
+          <div class="footer" style="grid-template-columns: 1fr 2fr;">
+            ${elementMetric}
+            <div class="metric"><span class="metric-label" style="white-space: normal;">${t.noCharger}</span></div>
+          </div>`;
+
+        contentEl.innerHTML = `
+          <div class="header">
+            <span class="title">HeatBattery</span>
+            <span class="pill ${pillClass}">${modeTitle}</span>
+          </div>
+          <div class="main">
+            <div class="shower">
+              <div class="shower-value">${data.showerMinutes === null || data.showerMinutes === undefined ? '--' : Math.round(data.showerMinutes)}<small>min</small></div>
+              <div class="shower-label">${t.showerMinutes}</div>
+              <div class="badges">${badges.join('')}</div>
+            </div>
+            <div class="tank-wrap">
+              <div class="tank">
+                <div class="layer" style="background:${layerColor(data.topTemperature)}"></div>
+                <div class="layer" style="background:${layerColor(data.middleTemperature)}"></div>
+                <div class="layer" style="background:${layerColor(data.bottomTemperature)}"></div>
+              </div>
+              <div class="temps">
+                <div class="temp"><span class="temp-value">${formatTemp(data.topTemperature)}</span><span class="temp-label">${t.top}</span></div>
+                <div class="temp"><span class="temp-value">${formatTemp(data.middleTemperature)}</span><span class="temp-label">${t.middle}</span></div>
+                <div class="temp"><span class="temp-value">${formatTemp(data.bottomTemperature)}</span><span class="temp-label">${t.bottom}</span></div>
+              </div>
+            </div>
+          </div>
+          ${footer}
+        `;
+      }
+
+      function showError(title, message) {
+        contentEl.innerHTML = `
+          <div class="error">
+            <div class="error-icon">⚠</div>
+            <div><strong class="error-title"></strong></div>
+            <div class="error-message"></div>
+          </div>
+        `;
+        // As text, because the message can come from outside the widget
+        contentEl.querySelector('.error-title').textContent = title;
+        contentEl.querySelector('.error-message').textContent = message;
+      }
+
+      fetchAndRender();
+      setInterval(fetchAndRender, 10000);
+    }
+  </script>
+</body>
+</html>

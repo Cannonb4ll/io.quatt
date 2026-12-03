@@ -1,0 +1,40 @@
+{
+  "title": {
+    "en": "Charge of the HeatBattery started",
+    "nl": "Laadbeurt van de HeatBattery gestart"
+  },
+  "hint": {
+    "en": "Starts at the first reading in which the HeatBattery is charging. The shower minutes are those of the reading just before the charge, the same value as \"Shower minutes at start\" in the card \"Charge of the HeatBattery finished\".",
+    "nl": "Start bij de eerste meting waarin de HeatBattery laadt. De doucheminuten zijn die van de meting vlak voor het laden, dezelfde waarde als \"Doucheminuten bij start\" in de kaart \"Laadbeurt van de HeatBattery afgerond\"."
+  },
+  "tokens": [
+    {
+      "name": "mode",
+      "type": "string",
+      "title": {
+        "en": "Mode",
+        "nl": "Toestand"
+      },
+      "example": {
+        "en": "Charge - normal",
+        "nl": "Laden - normaal"
+      }
+    },
+    {
+      "name": "shower_minutes",
+      "type": "number",
+      "title": {
+        "en": "Shower minutes",
+        "nl": "Doucheminuten"
+      },
+      "example": 26
+    }
+  ],
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=quatt_heatcharger"
+    }
+  ]
+}

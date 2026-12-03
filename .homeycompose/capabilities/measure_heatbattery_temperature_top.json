@@ -1,0 +1,19 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Top",
+    "nl": "Boven"
+  },
+  "description": "hb.topTemperature: the temperature at the top of the HeatBattery (degrees Celsius).",
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "icon": "assets/icons/heatbattery-top.svg",
+  "units": {
+    "en": "°C",
+    "nl": "°C"
+  },
+  "decimals": 1,
+  "step": 0.01,
+  "insights": true
+}

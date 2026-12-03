@@ -1,6 +1,7 @@
 {
   "pair": {
     "error_notAQuattDevice": "Er is een handmatig IP-adres ingevoerd, maar dit lijkt geen Quatt apparaat te zijn. Controleer het IP-adres en probeer het opnieuw.",
+    "error_notAllElectric": "Er is een Quatt CiC gevonden, maar die geeft geen All-Electric-gegevens (HeatBattery). Dit apparaat is alleen voor Quatt All-Electric-systemen.",
     "manual": {
       "title": "Voer Quatt CiC IP-adres in",
       "description": "Automatische detectie is mislukt, voer hieronder het IP-adres van de Quatt CiC in.",

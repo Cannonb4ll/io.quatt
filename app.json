@@ -187,6 +187,464 @@
       },
       {
         "title": {
+          "en": "Anti-legionella started/stopped",
+          "nl": "Anti-legionella gestart/gestopt"
+        },
+        "titleFormatted": {
+          "en": "Anti-legionella [[state]]",
+          "nl": "Anti-legionella [[state]]"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=quatt_heatbattery"
+          },
+          {
+            "name": "state",
+            "type": "dropdown",
+            "title": {
+              "en": "State",
+              "nl": "Status"
+            },
+            "values": [
+              {
+                "id": "started",
+                "title": {
+                  "en": "started",
+                  "nl": "gestart"
+                }
+              },
+              {
+                "id": "stopped",
+                "title": {
+                  "en": "stopped",
+                  "nl": "gestopt"
+                }
+              }
+            ]
+          }
+        ],
+        "id": "heatbattery_antilegionella_changed"
+      },
+      {
+        "title": {
+          "en": "Discharging started/stopped",
+          "nl": "Ontladen gestart/gestopt"
+        },
+        "titleFormatted": {
+          "en": "Discharging of the HeatBattery [[state]]",
+          "nl": "Ontladen van de HeatBattery [[state]]"
+        },
+        "hint": {
+          "en": "Starts when the HeatBattery starts or stops delivering heat to the central heating (modes 8 and 9).",
+          "nl": "Start wanneer de HeatBattery begint of stopt met warmte leveren aan de cv (toestand 8 en 9)."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=quatt_heatbattery"
+          },
+          {
+            "name": "state",
+            "type": "dropdown",
+            "title": {
+              "en": "State",
+              "nl": "Status"
+            },
+            "values": [
+              {
+                "id": "started",
+                "title": {
+                  "en": "started",
+                  "nl": "gestart"
+                }
+              },
+              {
+                "id": "stopped",
+                "title": {
+                  "en": "stopped",
+                  "nl": "gestopt"
+                }
+              }
+            ]
+          }
+        ],
+        "id": "heatbattery_discharging_changed"
+      },
+      {
+        "title": {
+          "en": "Element turned on/off",
+          "nl": "Element aan/uit"
+        },
+        "titleFormatted": {
+          "en": "Element turned [[state]]",
+          "nl": "Element ging [[state]]"
+        },
+        "hint": {
+          "en": "The backup element for hot water in the HeatBattery. The CiC does not report it; the app follows the mode (Charge - boost, Charge - backup, Charge - normal backup).",
+          "nl": "Het element voor warm water in de HeatBattery. De CiC meldt het niet; de app volgt de toestand (Laden - boost, Laden - element, Laden - normaal met element)."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=quatt_heatbattery"
+          },
+          {
+            "name": "state",
+            "type": "dropdown",
+            "title": {
+              "en": "State",
+              "nl": "Status"
+            },
+            "values": [
+              {
+                "id": "on",
+                "title": {
+                  "en": "on",
+                  "nl": "aan"
+                }
+              },
+              {
+                "id": "off",
+                "title": {
+                  "en": "off",
+                  "nl": "uit"
+                }
+              }
+            ]
+          }
+        ],
+        "id": "heatbattery_element_changed"
+      },
+      {
+        "title": {
+          "en": "Element on for a number of minutes",
+          "nl": "Element een aantal minuten aan"
+        },
+        "titleFormatted": {
+          "en": "Element has been on for [[minutes]] minutes",
+          "nl": "Element staat al [[minutes]] minuten aan"
+        },
+        "hint": {
+          "en": "Starts once when the element for hot water has been on without interruption for the chosen number of minutes.",
+          "nl": "Start één keer wanneer het element voor warm water het gekozen aantal minuten onafgebroken aan staat."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=quatt_heatbattery"
+          },
+          {
+            "name": "minutes",
+            "type": "number",
+            "title": {
+              "en": "Minutes",
+              "nl": "Minuten"
+            },
+            "min": 1,
+            "max": 240,
+            "step": 1,
+            "placeholder": {
+              "en": "10",
+              "nl": "10"
+            }
+          }
+        ],
+        "id": "heatbattery_element_on_for"
+      },
+      {
+        "title": {
+          "en": "All-Electric mode changed",
+          "nl": "All-Electric-toestand veranderd"
+        },
+        "hint": {
+          "en": "Starts when the mode of the indoor unit changes, for example from idle to charging.",
+          "nl": "Start wanneer de toestand van de binnenunit verandert, bijvoorbeeld van rust naar laden."
+        },
+        "tokens": [
+          {
+            "name": "mode",
+            "type": "string",
+            "title": {
+              "en": "Mode",
+              "nl": "Toestand"
+            },
+            "example": {
+              "en": "Charge - normal",
+              "nl": "Laden - normaal"
+            }
+          },
+          {
+            "name": "mode_id",
+            "type": "number",
+            "title": {
+              "en": "Mode number",
+              "nl": "Toestandnummer"
+            },
+            "example": 2
+          },
+          {
+            "name": "previous_mode",
+            "type": "string",
+            "title": {
+              "en": "Previous mode",
+              "nl": "Vorige toestand"
+            },
+            "example": {
+              "en": "Idle",
+              "nl": "Rust"
+            }
+          }
+        ],
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=quatt_heatbattery"
+          }
+        ],
+        "id": "heatbattery_mode_changed"
+      },
+      {
+        "title": {
+          "en": "Shower minutes drop below",
+          "nl": "Doucheminuten zakken onder"
+        },
+        "titleFormatted": {
+          "en": "Shower minutes drop below [[minutes]]",
+          "nl": "Doucheminuten zakken onder [[minutes]]"
+        },
+        "tokens": [
+          {
+            "name": "shower_minutes",
+            "type": "number",
+            "title": {
+              "en": "Shower minutes",
+              "nl": "Doucheminuten"
+            },
+            "example": 19
+          }
+        ],
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=quatt_heatbattery"
+          },
+          {
+            "name": "minutes",
+            "type": "number",
+            "title": {
+              "en": "Minutes",
+              "nl": "Minuten"
+            },
+            "min": 0,
+            "max": 120,
+            "step": 1,
+            "placeholder": {
+              "en": "20",
+              "nl": "20"
+            }
+          }
+        ],
+        "id": "heatbattery_shower_minutes_below"
+      },
+      {
+        "title": {
+          "en": "Charge of the HeatBattery finished",
+          "nl": "Laadbeurt van de HeatBattery afgerond"
+        },
+        "hint": {
+          "en": "Starts when a charge has ended. Compressor is the energy that the CiC measured, without the standby power. Element is the backup element for hot water in the HeatBattery: an estimate, based on the element power in the settings of the Quatt HeatBattery device (1950 W without that device). Charge total is the compressor plus the element. Shower minutes at start are those of the reading just before the charge. Shower minutes at the end and the stored heat are the highest reading from the last charging reading until the charge is closed. Increase in stored heat is how much more heat the HeatBattery holds than just before the charge: an estimate from its three temperatures and its size. It is not the heat that the HeatCharger delivered. Hot water that is used during the charge lowers it, so it can be lower than the electricity used, or negative. It stays 0 until the size is chosen in the settings of the Quatt HeatBattery device.",
+          "nl": "Start wanneer een laadbeurt klaar is. Compressor is de energie die de CiC heeft gemeten, zonder het verbruik in rust. Element is het element voor warm water in de HeatBattery: een schatting, op basis van het vermogen van het element in de instellingen van het apparaat Quatt HeatBattery (1950 W zonder dat apparaat). Totaal laadbeurt is compressor plus element. Doucheminuten bij start zijn die van de meting vlak voor het laden. Doucheminuten aan het eind en de opgeslagen warmte zijn de hoogste stand tussen de laatste laadmeting en het afsluiten van de laadbeurt. Toename opgeslagen warmte is hoeveel warmte er meer in de HeatBattery zit dan vlak voor het laden: een schatting uit de drie temperaturen en het formaat. Het is niet de warmte die de HeatCharger leverde. Warm water dat je tijdens het laden gebruikt verlaagt het getal, het kan dus lager zijn dan de gebruikte stroom, of negatief. Het blijft 0 tot het formaat is gekozen in de instellingen van het apparaat Quatt HeatBattery."
+        },
+        "tokens": [
+          {
+            "name": "duration",
+            "type": "number",
+            "title": {
+              "en": "Duration (min)",
+              "nl": "Duur (min)"
+            },
+            "example": 79
+          },
+          {
+            "name": "compressor_kwh",
+            "type": "number",
+            "title": {
+              "en": "Compressor (kWh)",
+              "nl": "Compressor (kWh)"
+            },
+            "example": 0.78
+          },
+          {
+            "name": "element_minutes",
+            "type": "number",
+            "title": {
+              "en": "Element (min)",
+              "nl": "Element (min)"
+            },
+            "example": 9
+          },
+          {
+            "name": "element_kwh",
+            "type": "number",
+            "title": {
+              "en": "Element (kWh)",
+              "nl": "Element (kWh)"
+            },
+            "example": 0.28
+          },
+          {
+            "name": "total_kwh",
+            "type": "number",
+            "title": {
+              "en": "Charge total (kWh)",
+              "nl": "Totaal laadbeurt (kWh)"
+            },
+            "example": 1.06
+          },
+          {
+            "name": "shower_minutes_start",
+            "type": "number",
+            "title": {
+              "en": "Shower minutes at start",
+              "nl": "Doucheminuten bij start"
+            },
+            "example": 26
+          },
+          {
+            "name": "shower_minutes_end",
+            "type": "number",
+            "title": {
+              "en": "Shower minutes at end",
+              "nl": "Doucheminuten aan het eind"
+            },
+            "example": 47
+          },
+          {
+            "name": "modes",
+            "type": "string",
+            "title": {
+              "en": "Modes",
+              "nl": "Toestanden"
+            },
+            "example": "2, 4, 2"
+          },
+          {
+            "name": "heat_kwh",
+            "type": "number",
+            "title": {
+              "en": "Increase in stored heat (kWh)",
+              "nl": "Toename opgeslagen warmte (kWh)"
+            },
+            "example": 3
+          }
+        ],
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=quatt_heatcharger"
+          }
+        ],
+        "id": "heatcharger_charge_completed"
+      },
+      {
+        "title": {
+          "en": "Charge of the HeatBattery started",
+          "nl": "Laadbeurt van de HeatBattery gestart"
+        },
+        "hint": {
+          "en": "Starts at the first reading in which the HeatBattery is charging. The shower minutes are those of the reading just before the charge, the same value as \"Shower minutes at start\" in the card \"Charge of the HeatBattery finished\".",
+          "nl": "Start bij de eerste meting waarin de HeatBattery laadt. De doucheminuten zijn die van de meting vlak voor het laden, dezelfde waarde als \"Doucheminuten bij start\" in de kaart \"Laadbeurt van de HeatBattery afgerond\"."
+        },
+        "tokens": [
+          {
+            "name": "mode",
+            "type": "string",
+            "title": {
+              "en": "Mode",
+              "nl": "Toestand"
+            },
+            "example": {
+              "en": "Charge - normal",
+              "nl": "Laden - normaal"
+            }
+          },
+          {
+            "name": "shower_minutes",
+            "type": "number",
+            "title": {
+              "en": "Shower minutes",
+              "nl": "Doucheminuten"
+            },
+            "example": 26
+          }
+        ],
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=quatt_heatcharger"
+          }
+        ],
+        "id": "heatcharger_charge_started"
+      },
+      {
+        "title": {
+          "en": "Heating pressure drops below",
+          "nl": "Druk cv-water zakt onder"
+        },
+        "titleFormatted": {
+          "en": "Heating pressure drops below [[pressure]] bar",
+          "nl": "Druk cv-water zakt onder [[pressure]] bar"
+        },
+        "hint": {
+          "en": "Starts once when the pressure has stayed below the chosen value for one minute without interruption. A single low reading does not start the flow.",
+          "nl": "Start één keer wanneer de druk een minuut onafgebroken onder de gekozen waarde is gebleven. Eén lage meting start de flow niet."
+        },
+        "tokens": [
+          {
+            "name": "pressure",
+            "type": "number",
+            "title": {
+              "en": "Pressure (bar)",
+              "nl": "Druk (bar)"
+            },
+            "example": 1.1
+          }
+        ],
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=quatt_heatcharger"
+          },
+          {
+            "name": "pressure",
+            "type": "number",
+            "title": {
+              "en": "Pressure (bar)",
+              "nl": "Druk (bar)"
+            },
+            "min": 0,
+            "max": 4,
+            "step": 0.1,
+            "placeholder": {
+              "en": "1.2",
+              "nl": "1,2"
+            }
+          }
+        ],
+        "id": "heatcharger_pressure_below"
+      },
+      {
+        "title": {
           "en": "CV is (not) heating",
           "nl": "CV (niet) aan het verwarmen"
         },
@@ -2101,6 +2559,244 @@
           }
         ],
         "id": "condition_thermostat_setpoint_water_supply_temperature_compare"
+      },
+      {
+        "title": {
+          "en": "Element is on",
+          "nl": "Element staat aan"
+        },
+        "titleFormatted": {
+          "en": "Element !{{is|is not}} on",
+          "nl": "Element !{{staat aan|staat niet aan}}"
+        },
+        "hint": {
+          "en": "The backup element for hot water in the HeatBattery. The CiC does not report it; the app follows the mode (Charge - boost, Charge - backup, Charge - normal backup).",
+          "nl": "Het element voor warm water in de HeatBattery. De CiC meldt het niet; de app volgt de toestand (Laden - boost, Laden - element, Laden - normaal met element)."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=quatt_heatbattery"
+          }
+        ],
+        "id": "heatbattery_element_is_on"
+      },
+      {
+        "title": {
+          "en": "HeatBattery is charging",
+          "nl": "HeatBattery laadt"
+        },
+        "titleFormatted": {
+          "en": "HeatBattery !{{is|is not}} charging",
+          "nl": "HeatBattery !{{laadt|laadt niet}}"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=quatt_heatbattery"
+          }
+        ],
+        "id": "heatbattery_is_charging"
+      },
+      {
+        "title": {
+          "en": "All-Electric mode is",
+          "nl": "All-Electric-toestand is"
+        },
+        "titleFormatted": {
+          "en": "All-Electric mode !{{is|is not}} [[mode]]",
+          "nl": "All-Electric-toestand !{{is|is niet}} [[mode]]"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=quatt_heatbattery"
+          },
+          {
+            "name": "mode",
+            "type": "dropdown",
+            "title": {
+              "en": "Mode",
+              "nl": "Toestand"
+            },
+            "values": [
+              {
+                "id": "0",
+                "title": {
+                  "en": "Idle",
+                  "nl": "Rust"
+                }
+              },
+              {
+                "id": "1",
+                "title": {
+                  "en": "Pre/post pumping",
+                  "nl": "Voor- of napompen"
+                }
+              },
+              {
+                "id": "2",
+                "title": {
+                  "en": "Charge - normal",
+                  "nl": "Laden - normaal"
+                }
+              },
+              {
+                "id": "3",
+                "title": {
+                  "en": "Charge - boost",
+                  "nl": "Laden - boost"
+                }
+              },
+              {
+                "id": "4",
+                "title": {
+                  "en": "Charge - backup",
+                  "nl": "Laden - element"
+                }
+              },
+              {
+                "id": "5",
+                "title": {
+                  "en": "Charge - normal backup",
+                  "nl": "Laden - normaal met element"
+                }
+              },
+              {
+                "id": "6",
+                "title": {
+                  "en": "Charge - CH backup",
+                  "nl": "Laden - element voor cv"
+                }
+              },
+              {
+                "id": "7",
+                "title": {
+                  "en": "CH backup",
+                  "nl": "Element voor cv"
+                }
+              },
+              {
+                "id": "8",
+                "title": {
+                  "en": "Discharge",
+                  "nl": "Ontladen"
+                }
+              },
+              {
+                "id": "9",
+                "title": {
+                  "en": "Discharge - CH backup",
+                  "nl": "Ontladen - element voor cv"
+                }
+              },
+              {
+                "id": "10",
+                "title": {
+                  "en": "Sticky pump protection",
+                  "nl": "Pompbescherming"
+                }
+              },
+              {
+                "id": "11",
+                "title": {
+                  "en": "Pre/post pump to charging",
+                  "nl": "Pompen naar laden"
+                }
+              },
+              {
+                "id": "12",
+                "title": {
+                  "en": "Pre/post pump to discharging",
+                  "nl": "Pompen naar ontladen"
+                }
+              },
+              {
+                "id": "13",
+                "title": {
+                  "en": "Charge - chill cooling",
+                  "nl": "Laden - koelen met Chill"
+                }
+              },
+              {
+                "id": "14",
+                "title": {
+                  "en": "Charge - dynamic prices",
+                  "nl": "Laden - dynamische prijzen"
+                }
+              },
+              {
+                "id": "15",
+                "title": {
+                  "en": "Charge - dynamic prices CH backup",
+                  "nl": "Laden - dynamische prijzen, element voor cv"
+                }
+              }
+            ]
+          }
+        ],
+        "id": "heatbattery_mode_is"
+      },
+      {
+        "title": {
+          "en": "Shower minutes are more/less than",
+          "nl": "Doucheminuten zijn meer/minder dan"
+        },
+        "titleFormatted": {
+          "en": "Shower minutes are !{{more|not more}} than [[minutes]]",
+          "nl": "Doucheminuten zijn !{{meer|niet meer}} dan [[minutes]]"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=quatt_heatbattery"
+          },
+          {
+            "name": "minutes",
+            "type": "number",
+            "title": {
+              "en": "Minutes",
+              "nl": "Minuten"
+            },
+            "min": 0,
+            "max": 120,
+            "step": 1
+          }
+        ],
+        "id": "heatbattery_shower_minutes_compare"
+      },
+      {
+        "title": {
+          "en": "Heating pressure is higher/lower than",
+          "nl": "Druk cv-water is hoger/lager dan"
+        },
+        "titleFormatted": {
+          "en": "Heating pressure is !{{higher|not higher}} than [[pressure]] bar",
+          "nl": "Druk cv-water is !{{hoger|niet hoger}} dan [[pressure]] bar"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=quatt_heatcharger"
+          },
+          {
+            "name": "pressure",
+            "type": "number",
+            "title": {
+              "en": "Pressure (bar)",
+              "nl": "Druk (bar)"
+            },
+            "min": 0,
+            "max": 4,
+            "step": 0.1
+          }
+        ],
+        "id": "heatcharger_pressure_compare"
       }
     ],
     "actions": [
@@ -2506,6 +3202,358 @@
     },
     {
       "name": {
+        "en": "Quatt HeatBattery",
+        "nl": "Quatt HeatBattery"
+      },
+      "class": "waterheater",
+      "capabilities": [
+        "measure_heatbattery_shower_minutes",
+        "measure_alle_mode",
+        "measure_heatbattery_temperature_top",
+        "measure_power",
+        "measure_heatbattery_temperature_middle",
+        "meter_power",
+        "measure_heatbattery_temperature_bottom",
+        "measure_heatbattery_antilegionella",
+        "alle_mode_number",
+        "measure_heatbattery_charging",
+        "measure_heatbattery_discharging",
+        "measure_heatbattery_boost",
+        "measure_heatbattery_element"
+      ],
+      "capabilitiesOptions": {
+        "measure_power": {
+          "title": {
+            "en": "Element power",
+            "nl": "Vermogen element"
+          },
+          "approximated": true,
+          "decimals": 0
+        },
+        "meter_power": {
+          "title": {
+            "en": "Element total",
+            "nl": "Totaal element"
+          },
+          "decimals": 2
+        }
+      },
+      "platforms": [
+        "local"
+      ],
+      "connectivity": [
+        "lan"
+      ],
+      "images": {
+        "small": "/drivers/quatt_heatbattery/assets/images/small.png",
+        "large": "/drivers/quatt_heatbattery/assets/images/large.png",
+        "xlarge": "/drivers/quatt_heatbattery/assets/images/xlarge.png"
+      },
+      "settings": [
+        {
+          "id": "heatBatterySize",
+          "type": "dropdown",
+          "label": {
+            "en": "HeatBattery size",
+            "nl": "Formaat HeatBattery"
+          },
+          "hint": {
+            "en": "The CiC does not report the size. It is used to estimate how much the heat stored in the HeatBattery rises during a charge, in the flow card 'Charge of the HeatBattery finished' of the Quatt HeatCharger. Not set: no heat estimate.",
+            "nl": "De CiC meldt het formaat niet. Het wordt gebruikt om te schatten hoeveel de warmte in de HeatBattery tijdens een laadbeurt toeneemt, in de flowkaart 'Laadbeurt van de HeatBattery afgerond' van de Quatt HeatCharger. Niet ingesteld: geen warmteschatting."
+          },
+          "value": "unknown",
+          "values": [
+            {
+              "id": "unknown",
+              "label": {
+                "en": "Not set",
+                "nl": "Niet ingesteld"
+              }
+            },
+            {
+              "id": "m",
+              "label": {
+                "en": "M (147 liters)",
+                "nl": "M (147 liter)"
+              }
+            },
+            {
+              "id": "l",
+              "label": {
+                "en": "L (187 liters)",
+                "nl": "L (187 liter)"
+              }
+            },
+            {
+              "id": "xl",
+              "label": {
+                "en": "XL (282 liters)",
+                "nl": "XL (282 liter)"
+              }
+            }
+          ]
+        },
+        {
+          "id": "elementPower",
+          "type": "number",
+          "label": {
+            "en": "Power of the element",
+            "nl": "Vermogen van het element"
+          },
+          "hint": {
+            "en": "The CiC does not report the backup element for hot water. The app counts this power for as long as the mode uses that element (Charge - boost, Charge - backup, Charge - normal backup), and 0 W otherwise. So the power and the energy of the HeatBattery are a calculation, not a measurement. Measure your own element with a P1 meter and adjust this value if needed.",
+            "nl": "De CiC meldt het element voor warm water niet. De app rekent met dit vermogen zolang de toestand dat element gebruikt (Laden - boost, Laden - element, Laden - normaal met element), en anders met 0 W. Het vermogen en de energie van de HeatBattery zijn dus een berekening, geen meting. Meet je eigen element met een P1-meter en pas deze waarde zo nodig aan."
+          },
+          "value": 1950,
+          "min": 0,
+          "max": 6000,
+          "units": {
+            "en": "watt",
+            "nl": "watt"
+          }
+        },
+        {
+          "id": "ipAddress",
+          "type": "text",
+          "label": {
+            "en": "Quatt CiC IP address (override)",
+            "nl": "Quatt CiC IP-adres (override)"
+          },
+          "hint": {
+            "en": "Leave empty to use the address found while pairing. When the CiC moves to another address, it is searched for automatically.",
+            "nl": "Laat leeg om het adres van het koppelen te gebruiken. Verhuist de CiC naar een ander adres, dan wordt hij automatisch gezocht."
+          },
+          "value": "",
+          "placeholder": {
+            "en": "e.g. 192.168.1.123",
+            "nl": "bv 192.168.1.123"
+          }
+        },
+        {
+          "id": "updateInterval",
+          "type": "number",
+          "label": {
+            "en": "Data update interval",
+            "nl": "Data update interval"
+          },
+          "hint": {
+            "en": "How often to read the Quatt CiC. Minimum 2, maximum 60 seconds.",
+            "nl": "Hoe vaak de Quatt CiC wordt uitgelezen. Minimaal 2, maximaal 60 seconden."
+          },
+          "value": 10,
+          "min": 2,
+          "max": 60,
+          "units": {
+            "en": "seconds",
+            "nl": "seconden"
+          }
+        }
+      ],
+      "pair": [
+        {
+          "id": "list_devices",
+          "template": "list_devices",
+          "navigation": {
+            "next": "add_devices"
+          }
+        },
+        {
+          "id": "manual_pair"
+        },
+        {
+          "id": "error",
+          "navigation": {
+            "prev": "manual_pair"
+          }
+        },
+        {
+          "id": "add_devices",
+          "template": "add_devices"
+        },
+        {
+          "id": "done",
+          "template": "done"
+        }
+      ],
+      "id": "quatt_heatbattery"
+    },
+    {
+      "name": {
+        "en": "Quatt HeatCharger",
+        "nl": "Quatt HeatCharger"
+      },
+      "class": "heatpump",
+      "energy": {},
+      "capabilities": [
+        "measure_power",
+        "meter_power",
+        "measure_heatcharger_temperature_inlet",
+        "measure_heatcharger_temperature_supply",
+        "measure_heatcharger_element_ch",
+        "measure_heatcharger_pressure",
+        "measure_heatcharger_power.compressor",
+        "measure_heatcharger_power.element_ch"
+      ],
+      "capabilitiesOptions": {
+        "measure_power": {
+          "decimals": 0
+        },
+        "meter_power": {
+          "title": {
+            "en": "Total",
+            "nl": "Totaal"
+          },
+          "decimals": 2
+        },
+        "measure_heatcharger_power.compressor": {
+          "title": {
+            "en": "Compressor power",
+            "nl": "Vermogen compressor"
+          }
+        },
+        "measure_heatcharger_power.element_ch": {
+          "title": {
+            "en": "Backup heater power",
+            "nl": "Vermogen element cv"
+          }
+        }
+      },
+      "platforms": [
+        "local"
+      ],
+      "connectivity": [
+        "lan"
+      ],
+      "images": {
+        "small": "/drivers/quatt_heatcharger/assets/images/small.png",
+        "large": "/drivers/quatt_heatcharger/assets/images/large.png",
+        "xlarge": "/drivers/quatt_heatcharger/assets/images/xlarge.png"
+      },
+      "settings": [
+        {
+          "id": "ipAddress",
+          "type": "text",
+          "label": {
+            "en": "Quatt CiC IP address (override)",
+            "nl": "Quatt CiC IP-adres (override)"
+          },
+          "hint": {
+            "en": "Leave empty to use the address found while pairing. When the CiC moves to another address, it is searched for automatically.",
+            "nl": "Laat leeg om het adres van het koppelen te gebruiken. Verhuist de CiC naar een ander adres, dan wordt hij automatisch gezocht."
+          },
+          "value": "",
+          "placeholder": {
+            "en": "e.g. 192.168.1.123",
+            "nl": "bv 192.168.1.123"
+          }
+        },
+        {
+          "id": "updateInterval",
+          "type": "number",
+          "label": {
+            "en": "Data update interval",
+            "nl": "Data update interval"
+          },
+          "hint": {
+            "en": "How often to read the Quatt CiC. Minimum 2, maximum 60 seconds.",
+            "nl": "Hoe vaak de Quatt CiC wordt uitgelezen. Minimaal 2, maximaal 60 seconden."
+          },
+          "value": 10,
+          "min": 2,
+          "max": 60,
+          "units": {
+            "en": "seconds",
+            "nl": "seconden"
+          }
+        },
+        {
+          "id": "chElementPower",
+          "type": "number",
+          "label": {
+            "en": "Power of the backup heater (central heating)",
+            "nl": "Vermogen element cv"
+          },
+          "hint": {
+            "en": "The CiC does not report the backup heater for central heating. The app adds this power to the power of the HeatCharger for as long as the mode uses that heater (the modes with \"CH backup\"), and 0 W otherwise. Quatt lists 2 kW. Not measured yet: these modes have not been seen while testing. The element for hot water is not counted here but at the Quatt HeatBattery device.",
+            "nl": "De CiC meldt het element voor de cv (back-up heater) niet. De app telt dit vermogen op bij het vermogen van de HeatCharger zolang de toestand dat element gebruikt (de toestanden met \"element voor cv\"), en anders 0 W. Quatt noemt 2 kW. Nog niet gemeten: deze toestanden zijn bij het testen niet voorgekomen. Het element voor warm water telt niet hier, maar bij het apparaat Quatt HeatBattery."
+          },
+          "value": 2000,
+          "min": 0,
+          "max": 6000,
+          "units": {
+            "en": "watt",
+            "nl": "watt"
+          }
+        },
+        {
+          "id": "standbyPower",
+          "type": "number",
+          "label": {
+            "en": "Standby power",
+            "nl": "Verbruik in rust"
+          },
+          "hint": {
+            "en": "An assumption, not a measurement. The CiC reports 0 W for the HeatCharger at rest and Quatt publishes no standby figure. A Quatt outdoor unit reports about 6 W at rest in the same data; that value is the starting point here. This power is always added to the power and to the energy meter of the HeatCharger. Set it to 0 to leave it out, or to your own measurement.",
+            "nl": "Een aanname, geen meting. De CiC meldt voor de HeatCharger in rust 0 W en Quatt noemt geen rustverbruik. Een buitenunit van Quatt meldt in dezelfde gegevens in rust ongeveer 6 W; die waarde is hier het uitgangspunt. Dit verbruik telt altijd mee in het vermogen en in de kWh-teller van de HeatCharger. Zet het op 0 om het niet mee te tellen, of op je eigen meting."
+          },
+          "value": 6,
+          "min": 0,
+          "max": 100,
+          "units": {
+            "en": "watt",
+            "nl": "watt"
+          }
+        },
+        {
+          "id": "chargeEndMinutes",
+          "type": "number",
+          "label": {
+            "en": "End of a charge after",
+            "nl": "Einde van een laadbeurt na"
+          },
+          "hint": {
+            "en": "A charge counts as finished after this many minutes without a charging mode.",
+            "nl": "Een laadbeurt telt als klaar na zoveel minuten zonder laadtoestand."
+          },
+          "value": 3,
+          "min": 1,
+          "max": 30,
+          "units": {
+            "en": "minutes",
+            "nl": "minuten"
+          }
+        }
+      ],
+      "pair": [
+        {
+          "id": "list_devices",
+          "template": "list_devices",
+          "navigation": {
+            "next": "add_devices"
+          }
+        },
+        {
+          "id": "manual_pair"
+        },
+        {
+          "id": "error",
+          "navigation": {
+            "prev": "manual_pair"
+          }
+        },
+        {
+          "id": "add_devices",
+          "template": "add_devices"
+        },
+        {
+          "id": "done",
+          "template": "done"
+        }
+      ],
+      "id": "quatt_heatcharger"
+    },
+    {
+      "name": {
         "en": "Quatt",
         "nl": "Quatt"
       },
@@ -2783,6 +3831,28 @@
         }
       },
       "height": 240,
+      "settings": []
+    },
+    "quatt-heatbattery": {
+      "name": {
+        "en": "Quatt HeatBattery",
+        "nl": "Quatt HeatBattery"
+      },
+      "devices": {
+        "type": "app",
+        "singular": true,
+        "filter": {
+          "capabilities": "measure_heatbattery_shower_minutes"
+        }
+      },
+      "api": {
+        "getStatus": {
+          "method": "GET",
+          "path": "/:deviceId"
+        }
+      },
+      "height": 260,
+      "id": "quatt-heatbattery",
       "settings": []
     },
     "quatt-status": {
@@ -3069,6 +4139,20 @@
         "color": "#FF6B00"
       }
     },
+    "alle_mode_number": {
+      "type": "number",
+      "title": {
+        "en": "Mode (number)",
+        "nl": "Toestand (nummer)"
+      },
+      "description": "qcAllE.allESupervisoryControlMode as a number, for the graph in Insights. Hidden on the device. The id has no measure_ prefix on purpose: Homey adds \"becomes greater/less than\" Flow cards to every number capability whose id starts with measure_ or meter_, and those make no sense for a mode number.",
+      "getable": true,
+      "setable": false,
+      "uiComponent": null,
+      "icon": "assets/icons/alle-mode.svg",
+      "decimals": 0,
+      "insights": true
+    },
     "chill_fan_mode": {
       "type": "enum",
       "title": {
@@ -3164,6 +4248,132 @@
           "title": {
             "en": "Missing",
             "nl": "Ontbreekt"
+          }
+        }
+      ]
+    },
+    "measure_alle_mode": {
+      "type": "enum",
+      "title": {
+        "en": "Mode",
+        "nl": "Toestand"
+      },
+      "description": "qcAllE.allESupervisoryControlMode: what the All-Electric indoor unit is doing.",
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "icon": "assets/icons/alle-mode.svg",
+      "values": [
+        {
+          "id": "0",
+          "title": {
+            "en": "Idle",
+            "nl": "Rust"
+          }
+        },
+        {
+          "id": "1",
+          "title": {
+            "en": "Pre/post pumping",
+            "nl": "Voor- of napompen"
+          }
+        },
+        {
+          "id": "2",
+          "title": {
+            "en": "Charge - normal",
+            "nl": "Laden - normaal"
+          }
+        },
+        {
+          "id": "3",
+          "title": {
+            "en": "Charge - boost",
+            "nl": "Laden - boost"
+          }
+        },
+        {
+          "id": "4",
+          "title": {
+            "en": "Charge - backup",
+            "nl": "Laden - element"
+          }
+        },
+        {
+          "id": "5",
+          "title": {
+            "en": "Charge - normal backup",
+            "nl": "Laden - normaal met element"
+          }
+        },
+        {
+          "id": "6",
+          "title": {
+            "en": "Charge - CH backup",
+            "nl": "Laden - element voor cv"
+          }
+        },
+        {
+          "id": "7",
+          "title": {
+            "en": "CH backup",
+            "nl": "Element voor cv"
+          }
+        },
+        {
+          "id": "8",
+          "title": {
+            "en": "Discharge",
+            "nl": "Ontladen"
+          }
+        },
+        {
+          "id": "9",
+          "title": {
+            "en": "Discharge - CH backup",
+            "nl": "Ontladen - element voor cv"
+          }
+        },
+        {
+          "id": "10",
+          "title": {
+            "en": "Sticky pump protection",
+            "nl": "Pompbescherming"
+          }
+        },
+        {
+          "id": "11",
+          "title": {
+            "en": "Pre/post pump to charging",
+            "nl": "Pompen naar laden"
+          }
+        },
+        {
+          "id": "12",
+          "title": {
+            "en": "Pre/post pump to discharging",
+            "nl": "Pompen naar ontladen"
+          }
+        },
+        {
+          "id": "13",
+          "title": {
+            "en": "Charge - chill cooling",
+            "nl": "Laden - koelen met Chill"
+          }
+        },
+        {
+          "id": "14",
+          "title": {
+            "en": "Charge - dynamic prices",
+            "nl": "Laden - dynamische prijzen"
+          }
+        },
+        {
+          "id": "15",
+          "title": {
+            "en": "Charge - dynamic prices CH backup",
+            "nl": "Laden - dynamische prijzen, element voor cv"
           }
         }
       ]
@@ -3422,6 +4632,281 @@
         "nl": "°C"
       },
       "decimals": 2,
+      "step": 0.01,
+      "insights": true
+    },
+    "measure_heatbattery_antilegionella": {
+      "type": "boolean",
+      "title": {
+        "en": "Anti-legionella",
+        "nl": "Anti-legionella"
+      },
+      "description": "qcAllE.isAntilegionellaActive",
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "icon": "assets/icons/heatbattery-antilegionella.svg",
+      "insights": true,
+      "insightsTitleTrue": {
+        "en": "Anti-legionella started",
+        "nl": "Anti-legionella gestart"
+      },
+      "insightsTitleFalse": {
+        "en": "Anti-legionella stopped",
+        "nl": "Anti-legionella gestopt"
+      }
+    },
+    "measure_heatbattery_boost": {
+      "type": "boolean",
+      "title": {
+        "en": "Boost",
+        "nl": "Boost"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": null,
+      "icon": "assets/icons/boost.svg",
+      "insights": true,
+      "insightsTitleTrue": {
+        "en": "Boost started",
+        "nl": "Boost gestart"
+      },
+      "insightsTitleFalse": {
+        "en": "Boost stopped",
+        "nl": "Boost gestopt"
+      },
+      "description": "Derived from the All-Electric mode. Hidden on the device (the mode tile says the same), kept for Flow and Insights."
+    },
+    "measure_heatbattery_charging": {
+      "type": "boolean",
+      "title": {
+        "en": "HeatBattery charging",
+        "nl": "HeatBattery laadt"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": null,
+      "icon": "assets/icons/watertank.svg",
+      "insights": true,
+      "insightsTitleTrue": {
+        "en": "Charging started",
+        "nl": "Laden gestart"
+      },
+      "insightsTitleFalse": {
+        "en": "Charging stopped",
+        "nl": "Laden gestopt"
+      },
+      "description": "Derived from the All-Electric mode. Hidden on the device (the mode tile says the same), kept for Flow and Insights."
+    },
+    "measure_heatbattery_discharging": {
+      "type": "boolean",
+      "title": {
+        "en": "HeatBattery discharging",
+        "nl": "HeatBattery ontlaadt"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": null,
+      "icon": "assets/icons/watertank.svg",
+      "insights": true,
+      "insightsTitleTrue": {
+        "en": "Discharging started",
+        "nl": "Ontladen gestart"
+      },
+      "insightsTitleFalse": {
+        "en": "Discharging stopped",
+        "nl": "Ontladen gestopt"
+      },
+      "description": "Derived from the All-Electric mode. Hidden on the device (the mode tile says the same), kept for Flow and Insights."
+    },
+    "measure_heatbattery_element": {
+      "type": "boolean",
+      "title": {
+        "en": "Element",
+        "nl": "Element"
+      },
+      "description": "Derived from the All-Electric mode: the backup element for hot water in the HeatBattery is expected to be on (modes 3, 4 and 5). Hidden on the device (the power tile says the same), kept for Flow and Insights.",
+      "getable": true,
+      "setable": false,
+      "uiComponent": null,
+      "icon": "assets/icons/element.svg",
+      "insights": true,
+      "insightsTitleTrue": {
+        "en": "Element on",
+        "nl": "Element aan"
+      },
+      "insightsTitleFalse": {
+        "en": "Element off",
+        "nl": "Element uit"
+      }
+    },
+    "measure_heatbattery_shower_minutes": {
+      "type": "number",
+      "title": {
+        "en": "Shower minutes",
+        "nl": "Doucheminuten"
+      },
+      "description": "hb.showerMinutes: estimated minutes of showering left in the HeatBattery.",
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "icon": "assets/icons/heatbattery-shower.svg",
+      "units": {
+        "en": "min",
+        "nl": "min"
+      },
+      "decimals": 0,
+      "insights": true
+    },
+    "measure_heatbattery_temperature_bottom": {
+      "type": "number",
+      "title": {
+        "en": "Bottom",
+        "nl": "Onder"
+      },
+      "description": "hb.bottomTemperature: the temperature at the bottom of the HeatBattery (degrees Celsius).",
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "icon": "assets/icons/heatbattery-bottom.svg",
+      "units": {
+        "en": "°C",
+        "nl": "°C"
+      },
+      "decimals": 1,
+      "step": 0.01,
+      "insights": true
+    },
+    "measure_heatbattery_temperature_middle": {
+      "type": "number",
+      "title": {
+        "en": "Middle",
+        "nl": "Midden"
+      },
+      "description": "hb.middleTemperature: the temperature at the middle of the HeatBattery (degrees Celsius).",
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "icon": "assets/icons/heatbattery-middle.svg",
+      "units": {
+        "en": "°C",
+        "nl": "°C"
+      },
+      "decimals": 1,
+      "step": 0.01,
+      "insights": true
+    },
+    "measure_heatbattery_temperature_top": {
+      "type": "number",
+      "title": {
+        "en": "Top",
+        "nl": "Boven"
+      },
+      "description": "hb.topTemperature: the temperature at the top of the HeatBattery (degrees Celsius).",
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "icon": "assets/icons/heatbattery-top.svg",
+      "units": {
+        "en": "°C",
+        "nl": "°C"
+      },
+      "decimals": 1,
+      "step": 0.01,
+      "insights": true
+    },
+    "measure_heatcharger_element_ch": {
+      "type": "boolean",
+      "title": {
+        "en": "Backup heater",
+        "nl": "Element cv"
+      },
+      "description": "Derived from the All-Electric mode: the backup heater for central heating is expected to be on (modes 6, 7, 9 and 15).",
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "icon": "assets/icons/element.svg",
+      "insights": true,
+      "insightsTitleTrue": {
+        "en": "Backup heater on",
+        "nl": "Element cv aan"
+      },
+      "insightsTitleFalse": {
+        "en": "Backup heater off",
+        "nl": "Element cv uit"
+      }
+    },
+    "measure_heatcharger_power": {
+      "type": "number",
+      "title": {
+        "en": "HeatCharger power",
+        "nl": "Vermogen HeatCharger"
+      },
+      "description": "Power parts of the HeatCharger: .compressor (hc.electricalPower) and .element_ch (the backup heater for central heating, an estimate from the mode). Hidden on the device, kept for Flow and Insights. Custom capability, so Homey Energy only counts measure_power.",
+      "uiComponent": null,
+      "icon": "assets/icons/heatcharger-power.svg",
+      "getable": true,
+      "setable": false,
+      "units": {
+        "en": "W",
+        "nl": "W"
+      },
+      "decimals": 0,
+      "insights": true
+    },
+    "measure_heatcharger_pressure": {
+      "type": "number",
+      "title": {
+        "en": "Pressure",
+        "nl": "Druk"
+      },
+      "description": "hc.heatingSystemPressure",
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "icon": "assets/icons/heatcharger-pressure.svg",
+      "units": {
+        "en": "bar",
+        "nl": "bar"
+      },
+      "decimals": 1,
+      "insights": true
+    },
+    "measure_heatcharger_temperature_inlet": {
+      "type": "number",
+      "title": {
+        "en": "Heating water in",
+        "nl": "Cv-water in"
+      },
+      "description": "hc.chHeatExchangerInletTemperature (degrees Celsius).",
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "icon": "assets/icons/heatcharger-water-in.svg",
+      "units": {
+        "en": "°C",
+        "nl": "°C"
+      },
+      "decimals": 1,
+      "step": 0.01,
+      "insights": true
+    },
+    "measure_heatcharger_temperature_supply": {
+      "type": "number",
+      "title": {
+        "en": "Heating supply",
+        "nl": "Aanvoer cv"
+      },
+      "description": "hc.distributionSystemSupplyTemperature (degrees Celsius).",
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "icon": "assets/icons/heatcharger-water-out.svg",
+      "units": {
+        "en": "°C",
+        "nl": "°C"
+      },
+      "decimals": 1,
       "step": 0.01,
       "insights": true
     },

@@ -1,0 +1,45 @@
+{
+  "title": {
+    "en": "Element turned on/off",
+    "nl": "Element aan/uit"
+  },
+  "titleFormatted": {
+    "en": "Element turned [[state]]",
+    "nl": "Element ging [[state]]"
+  },
+  "hint": {
+    "en": "The backup element for hot water in the HeatBattery. The CiC does not report it; the app follows the mode (Charge - boost, Charge - backup, Charge - normal backup).",
+    "nl": "Het element voor warm water in de HeatBattery. De CiC meldt het niet; de app volgt de toestand (Laden - boost, Laden - element, Laden - normaal met element)."
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=quatt_heatbattery"
+    },
+    {
+      "name": "state",
+      "type": "dropdown",
+      "title": {
+        "en": "State",
+        "nl": "Status"
+      },
+      "values": [
+        {
+          "id": "on",
+          "title": {
+            "en": "on",
+            "nl": "aan"
+          }
+        },
+        {
+          "id": "off",
+          "title": {
+            "en": "off",
+            "nl": "uit"
+          }
+        }
+      ]
+    }
+  ]
+}

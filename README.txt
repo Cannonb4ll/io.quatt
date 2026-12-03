@@ -33,3 +33,16 @@ Available sensor values:
 Computed sensor values:
 - Heatpump COP
 - Heatpump water temperature difference
+
+Quatt All-Electric: add the Quatt HeatBattery and the Quatt HeatCharger as extra devices, next to the Quatt device
+with the outdoor unit(s). They read the Quatt CiC on your local network.
+
+HeatBattery:
+- Shower minutes left
+- Temperature top, middle and bottom
+- Mode of the All-Electric system and anti-legionella
+- Power and energy of the backup element for hot water (an estimate)
+
+HeatCharger:
+- Power and energy: the compressor, plus an estimate for the backup heater for central heating and an assumed standby power
+- Heating water in, heating supply and pressure

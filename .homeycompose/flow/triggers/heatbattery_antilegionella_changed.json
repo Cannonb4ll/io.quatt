@@ -1,0 +1,41 @@
+{
+  "title": {
+    "en": "Anti-legionella started/stopped",
+    "nl": "Anti-legionella gestart/gestopt"
+  },
+  "titleFormatted": {
+    "en": "Anti-legionella [[state]]",
+    "nl": "Anti-legionella [[state]]"
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=quatt_heatbattery"
+    },
+    {
+      "name": "state",
+      "type": "dropdown",
+      "title": {
+        "en": "State",
+        "nl": "Status"
+      },
+      "values": [
+        {
+          "id": "started",
+          "title": {
+            "en": "started",
+            "nl": "gestart"
+          }
+        },
+        {
+          "id": "stopped",
+          "title": {
+            "en": "stopped",
+            "nl": "gestopt"
+          }
+        }
+      ]
+    }
+  ]
+}

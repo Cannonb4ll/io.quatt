@@ -1,0 +1,176 @@
+{
+  "name": {
+    "en": "Quatt HeatCharger",
+    "nl": "Quatt HeatCharger"
+  },
+  "class": "heatpump",
+  "energy": {},
+  "capabilities": [
+    "measure_power",
+    "meter_power",
+    "measure_heatcharger_temperature_inlet",
+    "measure_heatcharger_temperature_supply",
+    "measure_heatcharger_element_ch",
+    "measure_heatcharger_pressure",
+    "measure_heatcharger_power.compressor",
+    "measure_heatcharger_power.element_ch"
+  ],
+  "capabilitiesOptions": {
+    "measure_power": {
+      "decimals": 0
+    },
+    "meter_power": {
+      "title": {
+        "en": "Total",
+        "nl": "Totaal"
+      },
+      "decimals": 2
+    },
+    "measure_heatcharger_power.compressor": {
+      "title": {
+        "en": "Compressor power",
+        "nl": "Vermogen compressor"
+      }
+    },
+    "measure_heatcharger_power.element_ch": {
+      "title": {
+        "en": "Backup heater power",
+        "nl": "Vermogen element cv"
+      }
+    }
+  },
+  "platforms": [
+    "local"
+  ],
+  "connectivity": [
+    "lan"
+  ],
+  "images": {
+    "small": "{{driverAssetsPath}}/images/small.png",
+    "large": "{{driverAssetsPath}}/images/large.png",
+    "xlarge": "{{driverAssetsPath}}/images/xlarge.png"
+  },
+  "settings": [
+    {
+      "id": "ipAddress",
+      "type": "text",
+      "label": {
+        "en": "Quatt CiC IP address (override)",
+        "nl": "Quatt CiC IP-adres (override)"
+      },
+      "hint": {
+        "en": "Leave empty to use the address found while pairing. When the CiC moves to another address, it is searched for automatically.",
+        "nl": "Laat leeg om het adres van het koppelen te gebruiken. Verhuist de CiC naar een ander adres, dan wordt hij automatisch gezocht."
+      },
+      "value": "",
+      "placeholder": {
+        "en": "e.g. 192.168.1.123",
+        "nl": "bv 192.168.1.123"
+      }
+    },
+    {
+      "id": "updateInterval",
+      "type": "number",
+      "label": {
+        "en": "Data update interval",
+        "nl": "Data update interval"
+      },
+      "hint": {
+        "en": "How often to read the Quatt CiC. Minimum 2, maximum 60 seconds.",
+        "nl": "Hoe vaak de Quatt CiC wordt uitgelezen. Minimaal 2, maximaal 60 seconden."
+      },
+      "value": 10,
+      "min": 2,
+      "max": 60,
+      "units": {
+        "en": "seconds",
+        "nl": "seconden"
+      }
+    },
+    {
+      "id": "chElementPower",
+      "type": "number",
+      "label": {
+        "en": "Power of the backup heater (central heating)",
+        "nl": "Vermogen element cv"
+      },
+      "hint": {
+        "en": "The CiC does not report the backup heater for central heating. The app adds this power to the power of the HeatCharger for as long as the mode uses that heater (the modes with \"CH backup\"), and 0 W otherwise. Quatt lists 2 kW. Not measured yet: these modes have not been seen while testing. The element for hot water is not counted here but at the Quatt HeatBattery device.",
+        "nl": "De CiC meldt het element voor de cv (back-up heater) niet. De app telt dit vermogen op bij het vermogen van de HeatCharger zolang de toestand dat element gebruikt (de toestanden met \"element voor cv\"), en anders 0 W. Quatt noemt 2 kW. Nog niet gemeten: deze toestanden zijn bij het testen niet voorgekomen. Het element voor warm water telt niet hier, maar bij het apparaat Quatt HeatBattery."
+      },
+      "value": 2000,
+      "min": 0,
+      "max": 6000,
+      "units": {
+        "en": "watt",
+        "nl": "watt"
+      }
+    },
+    {
+      "id": "standbyPower",
+      "type": "number",
+      "label": {
+        "en": "Standby power",
+        "nl": "Verbruik in rust"
+      },
+      "hint": {
+        "en": "An assumption, not a measurement. The CiC reports 0 W for the HeatCharger at rest and Quatt publishes no standby figure. A Quatt outdoor unit reports about 6 W at rest in the same data; that value is the starting point here. This power is always added to the power and to the energy meter of the HeatCharger. Set it to 0 to leave it out, or to your own measurement.",
+        "nl": "Een aanname, geen meting. De CiC meldt voor de HeatCharger in rust 0 W en Quatt noemt geen rustverbruik. Een buitenunit van Quatt meldt in dezelfde gegevens in rust ongeveer 6 W; die waarde is hier het uitgangspunt. Dit verbruik telt altijd mee in het vermogen en in de kWh-teller van de HeatCharger. Zet het op 0 om het niet mee te tellen, of op je eigen meting."
+      },
+      "value": 6,
+      "min": 0,
+      "max": 100,
+      "units": {
+        "en": "watt",
+        "nl": "watt"
+      }
+    },
+    {
+      "id": "chargeEndMinutes",
+      "type": "number",
+      "label": {
+        "en": "End of a charge after",
+        "nl": "Einde van een laadbeurt na"
+      },
+      "hint": {
+        "en": "A charge counts as finished after this many minutes without a charging mode.",
+        "nl": "Een laadbeurt telt als klaar na zoveel minuten zonder laadtoestand."
+      },
+      "value": 3,
+      "min": 1,
+      "max": 30,
+      "units": {
+        "en": "minutes",
+        "nl": "minuten"
+      }
+    }
+  ],
+  "pair": [
+    {
+      "id": "list_devices",
+      "template": "list_devices",
+      "navigation": {
+        "next": "add_devices"
+      }
+    },
+    {
+      "id": "manual_pair",
+      "$template": "manual_pair"
+    },
+    {
+      "id": "error",
+      "$template": "error",
+      "navigation": {
+        "prev": "manual_pair"
+      }
+    },
+    {
+      "id": "add_devices",
+      "template": "add_devices"
+    },
+    {
+      "id": "done",
+      "template": "done"
+    }
+  ]
+}

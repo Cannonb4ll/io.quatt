@@ -1,0 +1,19 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Heating water in",
+    "nl": "Cv-water in"
+  },
+  "description": "hc.chHeatExchangerInletTemperature (degrees Celsius).",
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "icon": "assets/icons/heatcharger-water-in.svg",
+  "units": {
+    "en": "°C",
+    "nl": "°C"
+  },
+  "decimals": 1,
+  "step": 0.01,
+  "insights": true
+}

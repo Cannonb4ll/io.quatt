@@ -33,3 +33,16 @@ Beschikbare sensorwaarden:
 Berekende sensorwaarden:
 - COP warmtepomp
 - Temperatuurverschil warmtepompwater
+
+Quatt All-Electric: voeg de Quatt HeatBattery en de Quatt HeatCharger toe als extra apparaten, naast het Quatt-apparaat
+met de buitenunit(s). Ze lezen de Quatt CiC uit via je lokale netwerk.
+
+HeatBattery:
+- Doucheminuten over
+- Temperatuur boven, midden en onder
+- Toestand van het All-Electric-systeem en anti-legionella
+- Vermogen en energie van het element voor warm water (een schatting)
+
+HeatCharger:
+- Vermogen en energie: de compressor, plus een schatting voor het element voor de cv en een aanname voor het verbruik in rust
+- Cv-water in, aanvoer naar de cv en druk

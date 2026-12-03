@@ -1,0 +1,28 @@
+{
+  "title": {
+    "en": "Shower minutes are more/less than",
+    "nl": "Doucheminuten zijn meer/minder dan"
+  },
+  "titleFormatted": {
+    "en": "Shower minutes are !{{more|not more}} than [[minutes]]",
+    "nl": "Doucheminuten zijn !{{meer|niet meer}} dan [[minutes]]"
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=quatt_heatbattery"
+    },
+    {
+      "name": "minutes",
+      "type": "number",
+      "title": {
+        "en": "Minutes",
+        "nl": "Minuten"
+      },
+      "min": 0,
+      "max": 120,
+      "step": 1
+    }
+  ]
+}

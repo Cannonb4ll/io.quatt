@@ -1,0 +1,45 @@
+{
+  "title": {
+    "en": "Discharging started/stopped",
+    "nl": "Ontladen gestart/gestopt"
+  },
+  "titleFormatted": {
+    "en": "Discharging of the HeatBattery [[state]]",
+    "nl": "Ontladen van de HeatBattery [[state]]"
+  },
+  "hint": {
+    "en": "Starts when the HeatBattery starts or stops delivering heat to the central heating (modes 8 and 9).",
+    "nl": "Start wanneer de HeatBattery begint of stopt met warmte leveren aan de cv (toestand 8 en 9)."
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=quatt_heatbattery"
+    },
+    {
+      "name": "state",
+      "type": "dropdown",
+      "title": {
+        "en": "State",
+        "nl": "Status"
+      },
+      "values": [
+        {
+          "id": "started",
+          "title": {
+            "en": "started",
+            "nl": "gestart"
+          }
+        },
+        {
+          "id": "stopped",
+          "title": {
+            "en": "stopped",
+            "nl": "gestopt"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "title": {
+    "en": "Charge of the HeatBattery finished",
+    "nl": "Laadbeurt van de HeatBattery afgerond"
+  },
+  "hint": {
+    "en": "Starts when a charge has ended. Compressor is the energy that the CiC measured, without the standby power. Element is the backup element for hot water in the HeatBattery: an estimate, based on the element power in the settings of the Quatt HeatBattery device (1950 W without that device). Charge total is the compressor plus the element. Shower minutes at start are those of the reading just before the charge. Shower minutes at the end and the stored heat are the highest reading from the last charging reading until the charge is closed. Increase in stored heat is how much more heat the HeatBattery holds than just before the charge: an estimate from its three temperatures and its size. It is not the heat that the HeatCharger delivered. Hot water that is used during the charge lowers it, so it can be lower than the electricity used, or negative. It stays 0 until the size is chosen in the settings of the Quatt HeatBattery device.",
+    "nl": "Start wanneer een laadbeurt klaar is. Compressor is de energie die de CiC heeft gemeten, zonder het verbruik in rust. Element is het element voor warm water in de HeatBattery: een schatting, op basis van het vermogen van het element in de instellingen van het apparaat Quatt HeatBattery (1950 W zonder dat apparaat). Totaal laadbeurt is compressor plus element. Doucheminuten bij start zijn die van de meting vlak voor het laden. Doucheminuten aan het eind en de opgeslagen warmte zijn de hoogste stand tussen de laatste laadmeting en het afsluiten van de laadbeurt. Toename opgeslagen warmte is hoeveel warmte er meer in de HeatBattery zit dan vlak voor het laden: een schatting uit de drie temperaturen en het formaat. Het is niet de warmte die de HeatCharger leverde. Warm water dat je tijdens het laden gebruikt verlaagt het getal, het kan dus lager zijn dan de gebruikte stroom, of negatief. Het blijft 0 tot het formaat is gekozen in de instellingen van het apparaat Quatt HeatBattery."
+  },
+  "tokens": [
+    {
+      "name": "duration",
+      "type": "number",
+      "title": {
+        "en": "Duration (min)",
+        "nl": "Duur (min)"
+      },
+      "example": 79
+    },
+    {
+      "name": "compressor_kwh",
+      "type": "number",
+      "title": {
+        "en": "Compressor (kWh)",
+        "nl": "Compressor (kWh)"
+      },
+      "example": 0.78
+    },
+    {
+      "name": "element_minutes",
+      "type": "number",
+      "title": {
+        "en": "Element (min)",
+        "nl": "Element (min)"
+      },
+      "example": 9
+    },
+    {
+      "name": "element_kwh",
+      "type": "number",
+      "title": {
+        "en": "Element (kWh)",
+        "nl": "Element (kWh)"
+      },
+      "example": 0.28
+    },
+    {
+      "name": "total_kwh",
+      "type": "number",
+      "title": {
+        "en": "Charge total (kWh)",
+        "nl": "Totaal laadbeurt (kWh)"
+      },
+      "example": 1.06
+    },
+    {
+      "name": "shower_minutes_start",
+      "type": "number",
+      "title": {
+        "en": "Shower minutes at start",
+        "nl": "Doucheminuten bij start"
+      },
+      "example": 26
+    },
+    {
+      "name": "shower_minutes_end",
+      "type": "number",
+      "title": {
+        "en": "Shower minutes at end",
+        "nl": "Doucheminuten aan het eind"
+      },
+      "example": 47
+    },
+    {
+      "name": "modes",
+      "type": "string",
+      "title": {
+        "en": "Modes",
+        "nl": "Toestanden"
+      },
+      "example": "2, 4, 2"
+    },
+    {
+      "name": "heat_kwh",
+      "type": "number",
+      "title": {
+        "en": "Increase in stored heat (kWh)",
+        "nl": "Toename opgeslagen warmte (kWh)"
+      },
+      "example": 3.0
+    }
+  ],
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=quatt_heatcharger"
+    }
+  ]
+}

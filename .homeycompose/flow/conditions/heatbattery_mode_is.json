@@ -1,0 +1,139 @@
+{
+  "title": {
+    "en": "All-Electric mode is",
+    "nl": "All-Electric-toestand is"
+  },
+  "titleFormatted": {
+    "en": "All-Electric mode !{{is|is not}} [[mode]]",
+    "nl": "All-Electric-toestand !{{is|is niet}} [[mode]]"
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=quatt_heatbattery"
+    },
+    {
+      "name": "mode",
+      "type": "dropdown",
+      "title": {
+        "en": "Mode",
+        "nl": "Toestand"
+      },
+      "values": [
+        {
+          "id": "0",
+          "title": {
+            "en": "Idle",
+            "nl": "Rust"
+          }
+        },
+        {
+          "id": "1",
+          "title": {
+            "en": "Pre/post pumping",
+            "nl": "Voor- of napompen"
+          }
+        },
+        {
+          "id": "2",
+          "title": {
+            "en": "Charge - normal",
+            "nl": "Laden - normaal"
+          }
+        },
+        {
+          "id": "3",
+          "title": {
+            "en": "Charge - boost",
+            "nl": "Laden - boost"
+          }
+        },
+        {
+          "id": "4",
+          "title": {
+            "en": "Charge - backup",
+            "nl": "Laden - element"
+          }
+        },
+        {
+          "id": "5",
+          "title": {
+            "en": "Charge - normal backup",
+            "nl": "Laden - normaal met element"
+          }
+        },
+        {
+          "id": "6",
+          "title": {
+            "en": "Charge - CH backup",
+            "nl": "Laden - element voor cv"
+          }
+        },
+        {
+          "id": "7",
+          "title": {
+            "en": "CH backup",
+            "nl": "Element voor cv"
+          }
+        },
+        {
+          "id": "8",
+          "title": {
+            "en": "Discharge",
+            "nl": "Ontladen"
+          }
+        },
+        {
+          "id": "9",
+          "title": {
+            "en": "Discharge - CH backup",
+            "nl": "Ontladen - element voor cv"
+          }
+        },
+        {
+          "id": "10",
+          "title": {
+            "en": "Sticky pump protection",
+            "nl": "Pompbescherming"
+          }
+        },
+        {
+          "id": "11",
+          "title": {
+            "en": "Pre/post pump to charging",
+            "nl": "Pompen naar laden"
+          }
+        },
+        {
+          "id": "12",
+          "title": {
+            "en": "Pre/post pump to discharging",
+            "nl": "Pompen naar ontladen"
+          }
+        },
+        {
+          "id": "13",
+          "title": {
+            "en": "Charge - chill cooling",
+            "nl": "Laden - koelen met Chill"
+          }
+        },
+        {
+          "id": "14",
+          "title": {
+            "en": "Charge - dynamic prices",
+            "nl": "Laden - dynamische prijzen"
+          }
+        },
+        {
+          "id": "15",
+          "title": {
+            "en": "Charge - dynamic prices CH backup",
+            "nl": "Laden - dynamische prijzen, element voor cv"
+          }
+        }
+      ]
+    }
+  ]
+}

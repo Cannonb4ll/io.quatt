@@ -1,0 +1,21 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "Backup heater",
+    "nl": "Element cv"
+  },
+  "description": "Derived from the All-Electric mode: the backup heater for central heating is expected to be on (modes 6, 7, 9 and 15).",
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "icon": "assets/icons/element.svg",
+  "insights": true,
+  "insightsTitleTrue": {
+    "en": "Backup heater on",
+    "nl": "Element cv aan"
+  },
+  "insightsTitleFalse": {
+    "en": "Backup heater off",
+    "nl": "Element cv uit"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "number",
+  "title": {
+    "en": "HeatCharger power",
+    "nl": "Vermogen HeatCharger"
+  },
+  "description": "Power parts of the HeatCharger: .compressor (hc.electricalPower) and .element_ch (the backup heater for central heating, an estimate from the mode). Hidden on the device, kept for Flow and Insights. Custom capability, so Homey Energy only counts measure_power.",
+  "uiComponent": null,
+  "icon": "assets/icons/heatcharger-power.svg",
+  "getable": true,
+  "setable": false,
+  "units": {
+    "en": "W",
+    "nl": "W"
+  },
+  "decimals": 0,
+  "insights": true
+}
