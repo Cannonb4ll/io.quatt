@@ -1,5 +1,6 @@
 import {RestClient, IRestResponse} from "typed-rest-client/RestClient";
-import { QuattApiError } from './errors';
+import { QuattApiError, QuattCredentialsRejectedError, QuattNotPairedError } from './errors';
+import { QuattCredentials, QuattCredentialSource } from './credentials';
 
 // Firebase Configuration
 const FIREBASE_API_KEY = "AIzaSyDM4PIXYDS9x53WUj-tDjOVAb6xKgzxX9Y";
@@ -95,22 +96,19 @@ export type QuattChillAction =
 export class QuattRemoteApiClient {
     private readonly appVersion: string;
     private client: RestClient;
+    // Only used while pairing (authenticate); every later request reads its credentials
+    // from the credential source, so all devices of a CiC share one identity.
     private tokens: QuattTokens | null = null;
-    private cicId: string | null = null;
-    private installationId: string | null = null;
+    private readonly credentials: QuattCredentialSource | null;
 
-    constructor(appVersion: string, tokens?: QuattTokens, cicId?: string, installationId?: string) {
+    /**
+     * @param credentials where authenticated requests get their credentials. Leave it out for
+     *                    a client that is only used to pair (authenticate) or refresh tokens.
+     */
+    constructor(appVersion: string, credentials?: QuattCredentialSource) {
         this.appVersion = appVersion;
         this.client = new RestClient(`Homey Quatt App/${this.appVersion}`);
-        if (tokens) {
-            this.tokens = tokens;
-        }
-        if (cicId) {
-            this.cicId = cicId;
-        }
-        if (installationId) {
-            this.installationId = installationId;
-        }
+        this.credentials = credentials ?? null;
     }
 
     /**
@@ -154,8 +152,6 @@ export class QuattRemoteApiClient {
             // Step 7: Get installation ID
             const installation = await this._getInstallation(cicId);
 
-            this.cicId = cicId;
-            this.installationId = installation.id;
 
             console.log('[QuattRemote] Authentication successful');
             return {
@@ -175,43 +171,22 @@ export class QuattRemoteApiClient {
      * Update CIC settings (sound levels, pricing limits)
      */
     async updateCicSettings(settings: QuattRemoteSettings): Promise<boolean> {
-        if (!this.tokens || !this.cicId) {
-            throw new QuattApiError('Not authenticated or CIC not paired');
-        }
-
-        // Refresh token if expired
-        if (Date.now() >= this.tokens.expiresAt) {
-            await this._refreshToken();
-        }
-
         try {
-            const response = await this.client.replace<any>(
-                `${QUATT_API_BASE_URL}/me/cic/${this.cicId}`,
+            const response = await this._authorizedRequest<any>((credentials) => this.client.replace<any>(
+                `${QUATT_API_BASE_URL}/me/cic/${credentials.cicId}`,
                 settings,
                 {
                     additionalHeaders: {
-                        'Authorization': `Bearer ${this.tokens.idToken}`,
+                        'Authorization': `Bearer ${credentials.tokens.idToken}`,
                         'Content-Type': 'application/json'
                     }
                 }
-            );
+            ));
 
             return response.statusCode === 200;
         } catch (error) {
-            // If token refresh fails, try one more time
-            if (error instanceof Error && error.message.includes('401')) {
-                await this._refreshToken();
-                const response = await this.client.replace<any>(
-                    `${QUATT_API_BASE_URL}/me/cic/${this.cicId}`,
-                    settings,
-                    {
-                        additionalHeaders: {
-                            'Authorization': `Bearer ${this.tokens!.idToken}`,
-                            'Content-Type': 'application/json'
-                        }
-                    }
-                );
-                return response.statusCode === 200;
+            if (error instanceof QuattApiError) {
+                throw error;
             }
             throw new QuattApiError(`Failed to update settings: ${error}`);
         }
@@ -221,23 +196,14 @@ export class QuattRemoteApiClient {
      * Get current CIC data from remote API
      */
     async getCicData(): Promise<any> {
-        if (!this.tokens || !this.cicId) {
-            throw new QuattApiError('Not authenticated or CIC not paired');
-        }
-
-        // Refresh token if expired
-        if (Date.now() >= this.tokens.expiresAt) {
-            await this._refreshToken();
-        }
-
-        const response = await this.client.get<any>(
-            `${QUATT_API_BASE_URL}/me/cic/${this.cicId}`,
+        const response = await this._authorizedRequest<any>((credentials) => this.client.get<any>(
+            `${QUATT_API_BASE_URL}/me/cic/${credentials.cicId}`,
             {
                 additionalHeaders: {
-                    'Authorization': `Bearer ${this.tokens.idToken}`
+                    'Authorization': `Bearer ${credentials.tokens.idToken}`
                 }
             }
-        );
+        ));
 
         if (response.statusCode !== 200) {
             throw new QuattApiError(`Failed to get CIC data: Status ${response.statusCode}`);
@@ -246,15 +212,66 @@ export class QuattRemoteApiClient {
         return response.result;
     }
 
-
-    private async _ensureAuthenticated(): Promise<void> {
-        if (!this.tokens) {
-            throw new QuattApiError('Not authenticated');
+    /**
+     * Run an authenticated request, refreshing the token up front when it has expired and
+     * once more if the API rejects it with a 401 anyway.
+     *
+     * The retry matters because expiry is only tracked locally: after a re-pair the previous
+     * identity is gone server-side while the stored expiresAt still looks valid. A 401 that
+     * survives the refresh means the identity itself is gone, so further 401-driven refreshes
+     * back off instead of running on every poll.
+     *
+     * The request receives the credentials it should use, so the installation id and the
+     * token always come from the same record, also after a Repair.
+     */
+    private async _authorizedRequest<T>(request: (credentials: QuattCredentials) => Promise<IRestResponse<T>>): Promise<IRestResponse<T>> {
+        const source = this.credentials;
+        if (!source) {
+            throw new QuattNotPairedError();
         }
 
-        if (Date.now() >= this.tokens.expiresAt) {
-            await this._refreshToken();
+        let credentials = await source.getCredentials();
+        if (!credentials) {
+            throw new QuattNotPairedError();
         }
+        if (Date.now() >= credentials.tokens.expiresAt) {
+            credentials = await source.refresh();
+        }
+
+        try {
+            const response = await request(credentials);
+            source.reportAuthorized();
+            return response;
+        } catch (error) {
+            if (!QuattRemoteApiClient._isUnauthorized(error)) {
+                throw error;
+            }
+            if (source.isUnauthorizedBackoffActive()) {
+                throw new QuattCredentialsRejectedError();
+            }
+
+            const refreshed = await source.refresh(credentials.tokens.idToken);
+            try {
+                const response = await request(refreshed);
+                source.reportAuthorized();
+                return response;
+            } catch (retryError) {
+                if (QuattRemoteApiClient._isUnauthorized(retryError)) {
+                    source.reportUnauthorized();
+                    throw new QuattCredentialsRejectedError();
+                }
+                throw retryError;
+            }
+        }
+    }
+
+    /**
+     * typed-rest-client rejects any response over 299 with an Error carrying a statusCode
+     * property, so the status has to be read from there rather than from a response object.
+     * Only a 401 means the token is the problem: a 403 can also be a forbidden action.
+     */
+    private static _isUnauthorized(error: unknown): boolean {
+        return (error as { statusCode?: number } | null)?.statusCode === 401;
     }
 
     /**
@@ -271,20 +288,14 @@ export class QuattRemoteApiClient {
      * Get Quatt Chill devices from the remote API.
      */
     async getChills(): Promise<QuattChill[]> {
-        if (!this.installationId) {
-            throw new QuattApiError('No installation ID available');
-        }
-
-        await this._ensureAuthenticated();
-
-        const response = await this.client.get<any>(
-            `${QUATT_API_BASE_URL}/me/installation/${this.installationId}/devices/chills`,
+        const response = await this._authorizedRequest<any>((credentials) => this.client.get<any>(
+            `${QUATT_API_BASE_URL}/me/installation/${credentials.installationId}/devices/chills`,
             {
                 additionalHeaders: {
-                    'Authorization': `Bearer ${this.tokens!.idToken}`
+                    'Authorization': `Bearer ${credentials.tokens.idToken}`
                 }
             }
-        );
+        ));
 
         if (response.statusCode !== 200 || !response.result) {
             throw new QuattApiError(`Failed to get Quatt Chill devices: Status ${response.statusCode}`);
@@ -302,22 +313,16 @@ export class QuattRemoteApiClient {
      * Send an action to a Quatt Chill device.
      */
     async updateChillAction(chillUuid: string, action: QuattChillAction): Promise<boolean> {
-        if (!this.installationId) {
-            throw new QuattApiError('No installation ID available');
-        }
-
-        await this._ensureAuthenticated();
-
-        const response = await this.client.create<any>(
-            `${QUATT_API_BASE_URL}/me/installation/${this.installationId}/devices/chills/${chillUuid}/actions`,
+        const response = await this._authorizedRequest<any>((credentials) => this.client.create<any>(
+            `${QUATT_API_BASE_URL}/me/installation/${credentials.installationId}/devices/chills/${chillUuid}/actions`,
             action,
             {
                 additionalHeaders: {
-                    'Authorization': `Bearer ${this.tokens!.idToken}`,
+                    'Authorization': `Bearer ${credentials.tokens.idToken}`,
                     'Content-Type': 'application/json'
                 }
             }
-        );
+        ));
 
         return response.statusCode === 200 || response.statusCode === 201 || response.statusCode === 204;
     }
@@ -569,16 +574,16 @@ export class QuattRemoteApiClient {
         };
     }
 
-    private async _refreshToken(): Promise<void> {
-        if (!this.tokens) {
-            throw new QuattApiError('No tokens to refresh');
-        }
-
+    /**
+     * Exchange a refresh token for fresh tokens. Used by QuattCredentialManager, which
+     * decides when to refresh and stores the result.
+     */
+    async requestFreshTokens(current: QuattTokens): Promise<QuattTokens> {
         const response = await this.client.create<FirebaseTokenRefreshResponse>(
             `${FIREBASE_TOKEN_URL}?key=${FIREBASE_API_KEY}`,
             {
                 grant_type: 'refresh_token',
-                refresh_token: this.tokens.refreshToken
+                refresh_token: current.refreshToken
             }
         );
 
@@ -586,31 +591,10 @@ export class QuattRemoteApiClient {
             throw new QuattApiError('Failed to refresh token');
         }
 
-        this.tokens = {
+        return {
             idToken: response.result.id_token,
             refreshToken: response.result.refresh_token,
             expiresAt: Date.now() + (parseInt(response.result.expires_in) * 1000)
         };
-    }
-
-    /**
-     * Get current tokens for storage
-     */
-    getTokens(): QuattTokens | null {
-        return this.tokens;
-    }
-
-    /**
-     * Get current CIC ID
-     */
-    getCicId(): string | null {
-        return this.cicId;
-    }
-
-    /**
-     * Get installation ID
-     */
-    getInstallationId(): string | null {
-        return this.installationId;
     }
 }

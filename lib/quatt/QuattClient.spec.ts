@@ -1,5 +1,5 @@
 import { QuattClient } from './index';
-import { QuattApiError } from './errors';
+import { QuattApiError, QuattNetworkError } from './errors';
 import { RestClient } from 'typed-rest-client/RestClient';
 import { CicStats, CicHeatpump, CicQualityControl, CicTime, CicBoiler, CicFlowMeter, CicThermostat, CicSystem } from './cic-stats';
 
@@ -199,16 +199,28 @@ describe('QuattClient', () => {
       }
     });
 
-    it('should propagate other errors (e.g., network error)', async () => {
-      const errorMessage = 'Network issue';
-      mockGet.mockRejectedValue(new Error(errorMessage));
-      await expect(quattClient.getCicStats()).rejects.toThrow(Error);
+    it('should wrap connection errors in a QuattNetworkError', async () => {
+      mockGet.mockRejectedValue(new Error('connect EHOSTUNREACH'));
+      await expect(quattClient.getCicStats()).rejects.toBeInstanceOf(QuattNetworkError);
+      await expect(quattClient.getCicStats()).rejects.toThrow(`Failed to reach ${deviceAddress}: connect EHOSTUNREACH`);
+    });
+
+    it('should not treat HTTP error statuses thrown by the client as network errors', async () => {
+      mockGet.mockRejectedValue(Object.assign(new Error('Failed request: (502)'), {statusCode: 502}));
+      const error = await quattClient.getCicStats().catch((e) => e);
+      expect(error).toBeInstanceOf(QuattApiError);
+      expect(error).not.toBeInstanceOf(QuattNetworkError);
+    });
+
+    it('should reject with a QuattNetworkError when the CiC does not answer in time', async () => {
+      jest.useFakeTimers();
       try {
-        await quattClient.getCicStats();
-      } catch (e: any) {
-        expect(e).toBeInstanceOf(Error);
-        expect(e.message).toBe(errorMessage);
-        expect(e).not.toBeInstanceOf(QuattApiError);
+        mockGet.mockReturnValue(new Promise(() => {}));
+        const promise = quattClient.getCicStats();
+        jest.advanceTimersByTime(5000);
+        await expect(promise).rejects.toBeInstanceOf(QuattNetworkError);
+      } finally {
+        jest.useRealTimers();
       }
     });
 

@@ -1,7 +1,7 @@
 import Homey from 'homey';
 import PairSession from "homey/lib/PairSession";
 import {QuattLocator} from "../../lib/quatt/locator";
-import {QuattRemoteApiClient, QuattTokens} from "../../lib/quatt";
+import {QuattCredentialsProvider, QuattRemoteApiClient, QuattTokens} from "../../lib/quatt";
 
 class QuattHeatpumpDriver extends Homey.Driver {
     private type: string = '';
@@ -134,10 +134,18 @@ class QuattHeatpumpDriver extends Homey.Driver {
 
                 this.homey.app.log(`[Driver] ${this.id} - Repair: Successfully authenticated and paired with remote API`);
 
-                // Store the remote data in device
-                await device.setStoreValue('remoteTokens', result.tokens);
-                await device.setStoreValue('remoteInstallationId', result.installationId);
+                // Keep the CiC reference first: the credential manager finds the CiC device by it.
                 await device.setStoreValue('remoteCicId', cicId);
+
+                // The credentials go into this CiC's store, which the CiC and every Chill of the
+                // installation read through the app's credential manager. That is what makes
+                // "Repair" heal the Chill devices too instead of only the CiC.
+                const app = this.homey.app as unknown as QuattCredentialsProvider;
+                await app.credentials.saveCredentials({
+                    cicId,
+                    installationId: result.installationId,
+                    tokens: result.tokens,
+                });
 
                 // Update settings to show remote control is configured
                 await device.setSettings({
@@ -145,7 +153,7 @@ class QuattHeatpumpDriver extends Homey.Driver {
                 });
 
                 // Initialize the remote client on the device immediately
-                device.remoteClient = remoteClient;
+                device.remoteClient = new QuattRemoteApiClient(this.homey.app.manifest.version, app.credentials.sourceFor(cicId));
 
                 this.homey.app.log(`[Driver] ${this.id} - Repair: Remote data stored and remote client initialized`);
 
