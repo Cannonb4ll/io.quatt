@@ -1,5 +1,5 @@
 import Homey, {FlowCardTrigger} from 'homey';
-import {QuattClient, QuattRemoteApiClient, QuattTokenStore, QuattTokens} from "../../lib/quatt";
+import {QuattClient, QuattCredentialsProvider, QuattRemoteApiClient} from "../../lib/quatt";
 import {CicHeatpump, CicStats} from "../../lib/quatt/cic-stats";
 import {QuattApiError, QuattNetworkError} from "../../lib/quatt/errors";
 import {QuattLocator} from "../../lib/quatt/locator";
@@ -92,29 +92,16 @@ class QuattHeatpump extends Homey.Device {
         const deviceAddress = this.getStoreValue("address");
         this.quattClient = new QuattClient(this.homey.app.manifest.version, deviceAddress);
 
-        // Initialize remote API client if tokens are available
-        const tokenStore = new QuattTokenStore(this.homey.settings, this.log.bind(this));
+        // Initialize the remote API client if this CiC has been paired with the remote API. The
+        // credentials live in this device's store; the app's credential manager reads and
+        // refreshes them there for this device and every Chill of the installation.
         const remoteCicId = this.getStoreValue("remoteCicId") as string | undefined;
-        let credentials = remoteCicId ? tokenStore.getCredentials(remoteCicId) : null;
+        const hasRemoteCredentials = Boolean(remoteCicId && this.getStoreValue("remoteTokens") && this.getStoreValue("remoteInstallationId"));
 
-        if (!credentials && remoteCicId) {
-            // Pre-1.9.1 installations kept their own copy of the credentials in device.store.
-            const remoteTokens = this.getStoreValue("remoteTokens") as QuattTokens | undefined;
-            const remoteInstallationId = this.getStoreValue("remoteInstallationId") as string | undefined;
-            if (remoteTokens && remoteInstallationId) {
-                credentials = tokenStore.migrateFromDevice(remoteCicId, remoteTokens, remoteInstallationId);
-            }
-        }
-
-        if (credentials) {
+        if (remoteCicId && hasRemoteCredentials) {
             this.log('Initializing remote API client');
-            this.remoteClient = new QuattRemoteApiClient(
-                this.homey.app.manifest.version,
-                credentials.tokens,
-                credentials.cicId,
-                credentials.installationId,
-                tokenStore.sourceFor(credentials.cicId)
-            );
+            const app = this.homey.app as unknown as QuattCredentialsProvider;
+            this.remoteClient = new QuattRemoteApiClient(this.homey.app.manifest.version, app.credentials.sourceFor(remoteCicId));
 
             // Update settings to show remote is configured (if not already set)
             const currentStatus = this.getSetting('remoteControlStatus');

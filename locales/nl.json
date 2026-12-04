@@ -31,7 +31,8 @@
   },
   "device": {
     "chill": {
-      "notLinked": "Quatt Chill is nog niet gekoppeld. Voeg hem opnieuw toe vanuit een Quatt met Remote Control."
+      "notLinked": "Quatt Chill is nog niet gekoppeld. Voeg hem opnieuw toe vanuit een Quatt met Remote Control.",
+      "cicNotPaired": "De Quatt CiC van deze Chill heeft geen Remote Control-toegang. Start 'Repareren' op het Quatt CiC-apparaat."
     }
   }
 }

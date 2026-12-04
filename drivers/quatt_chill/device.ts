@@ -1,5 +1,6 @@
 import Homey from 'homey';
-import {QuattChill, QuattRemoteApiClient, QuattTokenStore, QuattTokens} from '../../lib/quatt';
+import {QuattChill, QuattRemoteApiClient} from '../../lib/quatt';
+import {QuattNotPairedError} from '../../lib/quatt/errors';
 
 interface QuattChillDeviceSettings {
     updateInterval: number;
@@ -19,14 +20,13 @@ interface ChillHistoryPoint {
 
 /**
  * The methods of QuattChillDriver that devices use. The driver owns one remote
- * API client and one chills cache per installation; devices delegate their
- * data fetching to it. (The driver class itself is not importable as a type
- * because it is exposed via module.exports.)
+ * API client and one chills cache per CiC; devices delegate their data fetching
+ * to it. (The driver class itself is not importable as a type because it is
+ * exposed via module.exports.)
  */
 interface ChillDriver {
-    readonly tokenStore: QuattTokenStore;
-    getRemoteApiClient(installationId: string, config: {tokens: QuattTokens; cicId: string}): QuattRemoteApiClient;
-    getChills(installationId: string, options?: {allowCached?: boolean}): Promise<QuattChill[]>;
+    getRemoteApiClient(cicId: string): QuattRemoteApiClient;
+    getChills(cicId: string, options?: {allowCached?: boolean}): Promise<QuattChill[]>;
 }
 
 class QuattChillDevice extends Homey.Device {
@@ -34,7 +34,7 @@ class QuattChillDevice extends Homey.Device {
     private static readonly HISTORY_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
     private remoteClient: QuattRemoteApiClient | null = null;
-    private remoteInstallationId: string | null = null;
+    private remoteCicId: string | null = null;
 
     private get chillDriver(): ChillDriver {
         return this.driver as unknown as ChillDriver;
@@ -49,38 +49,17 @@ class QuattChillDevice extends Homey.Device {
         this.log('Initialization device: Quatt Chill');
 
         this.chillUuid = this.getStoreValue('chillUuid') as string | null;
-        const remoteCicId = this.getStoreValue('remoteCicId') as string | undefined;
+        this.remoteCicId = (this.getStoreValue('remoteCicId') as string | undefined) ?? null;
 
-        // Credentials come from the shared store rather than this device's own copy, so that
-        // repairing the CiC also restores every Chill instead of stranding them on tokens for
-        // an identity that no longer exists.
-        const tokenStore = this.chillDriver.tokenStore;
-        let credentials = remoteCicId ? tokenStore.getCredentials(remoteCicId) : null;
-
-        if (!credentials && remoteCicId) {
-            // Migrate from the CiC's store in preference to our own: "Repair" only ever wrote to
-            // the CiC, so a Chill's own copy may be older. Falling back to our own copy still
-            // covers the case where the CiC device was removed.
-            const source = this.findCicStoreValues(remoteCicId) ?? {
-                remoteTokens: this.getStoreValue('remoteTokens') as QuattTokens | undefined,
-                remoteInstallationId: this.getStoreValue('remoteInstallationId') as string | undefined,
-            };
-
-            if (source.remoteTokens && source.remoteInstallationId) {
-                credentials = tokenStore.migrateFromDevice(remoteCicId, source.remoteTokens, source.remoteInstallationId);
-            }
-        }
-
-        if (!this.chillUuid || !credentials) {
+        if (!this.chillUuid || !this.remoteCicId) {
             await this.setUnavailable(this.homey.__('device.chill.notLinked')).catch(this.error);
             return;
         }
 
-        this.remoteClient = this.chillDriver.getRemoteApiClient(credentials.installationId, {
-            tokens: credentials.tokens,
-            cicId: credentials.cicId,
-        });
-        this.remoteInstallationId = credentials.installationId;
+        // Credentials are read from the CiC on every request rather than at startup, so polling
+        // starts even if the CiC is missing credentials now: once a Repair on the CiC stores
+        // them, the next poll makes this Chill available again without an app restart.
+        this.remoteClient = this.chillDriver.getRemoteApiClient(this.remoteCicId);
 
         await this.migrateCapabilities();
         await this.registerCapabilityListeners();
@@ -90,34 +69,6 @@ class QuattChillDevice extends Homey.Device {
         const settings = this.getSettings() as QuattChillDeviceSettings;
         const updateInterval = typeof settings.updateInterval === 'number' ? settings.updateInterval : 30;
         this.setCapabilityValuesInterval(updateInterval);
-    }
-
-    /**
-     * Find the paired CiC device that owns the given CiC id, so its stored credentials can be
-     * used as the migration source.
-     */
-    private findCicStoreValues(cicId: string): { remoteTokens?: QuattTokens; remoteInstallationId?: string } | null {
-        try {
-            const heatpumpDriver = this.homey.drivers.getDriver('quatt_heatpump');
-            const heatpumpDevices = heatpumpDriver ? heatpumpDriver.getDevices() : [];
-
-            for (const heatpumpDevice of heatpumpDevices) {
-                const device = heatpumpDevice as Homey.Device;
-                if (device.getStoreValue('remoteCicId') !== cicId) {
-                    continue;
-                }
-
-                const remoteTokens = device.getStoreValue('remoteTokens') as QuattTokens | undefined;
-                const remoteInstallationId = device.getStoreValue('remoteInstallationId') as string | undefined;
-                if (remoteTokens && remoteInstallationId) {
-                    return {remoteTokens, remoteInstallationId};
-                }
-            }
-        } catch (error) {
-            this.log('Unable to read credentials from the paired Quatt CiC:', error);
-        }
-
-        return null;
     }
 
     async onDeleted() {
@@ -282,10 +233,10 @@ class QuattChillDevice extends Homey.Device {
     // multiple Chill devices coalesce into one API call, while direct commands
     // (allowCached omitted) always fetch fresh data.
     private async updateChillCapabilities(options: {allowCached?: boolean} = {}) {
-        if (!this.remoteClient || !this.chillUuid || !this.remoteInstallationId) return;
+        if (!this.remoteClient || !this.chillUuid || !this.remoteCicId) return;
 
         try {
-            const chills = await this.chillDriver.getChills(this.remoteInstallationId, options);
+            const chills = await this.chillDriver.getChills(this.remoteCicId, options);
             const currentChill = chills.find((chill) => chill.uuid === this.chillUuid);
 
             if (!currentChill) {
@@ -322,7 +273,10 @@ class QuattChillDevice extends Homey.Device {
             }
         } catch (error) {
             this.log('Unable to update Chill capabilities:', error);
-            await this.setUnavailable(error instanceof Error ? error.message : String(error)).catch(this.error);
+            const message = error instanceof QuattNotPairedError
+                ? this.homey.__('device.chill.cicNotPaired')
+                : error instanceof Error ? error.message : String(error);
+            await this.setUnavailable(message).catch(this.error);
         }
     }
 

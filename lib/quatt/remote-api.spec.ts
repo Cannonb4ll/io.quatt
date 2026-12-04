@@ -1,6 +1,7 @@
 import {RestClient} from 'typed-rest-client/RestClient';
 import {QuattRemoteApiClient, QuattTokens} from './remote-api';
-import {QuattTokenStore, QuattSettingsStorage} from './token-store';
+import {QuattCredentialManager, QuattCredentials, QuattCredentialsBackend} from './credentials';
+import {QuattNotPairedError} from './errors';
 
 jest.mock('typed-rest-client/RestClient');
 
@@ -10,21 +11,26 @@ const mockGet = jest.fn();
 const mockCreate = jest.fn();
 const mockReplace = jest.fn();
 
-MockedRestClient.mockImplementation(() => ({
-  get: mockGet,
-  create: mockCreate,
-  replace: mockReplace,
-} as unknown as RestClient));
+const applyRestClientMock = () => {
+  MockedRestClient.mockImplementation(() => ({
+    get: mockGet,
+    create: mockCreate,
+    replace: mockReplace,
+  } as unknown as RestClient));
+};
 
-class FakeSettings implements QuattSettingsStorage {
-  private values: Record<string, any> = {};
+/** Stands in for the CiC device store the app keeps the credentials in. */
+class FakeBackend implements QuattCredentialsBackend {
+  readonly records = new Map<string, QuattCredentials>();
+  saves = 0;
 
-  get(key: string): any {
-    return this.values[key];
+  async load(cicId: string): Promise<QuattCredentials | null> {
+    return this.records.get(cicId) ?? null;
   }
 
-  set(key: string, value: any): void {
-    this.values[key] = value;
+  async save(credentials: QuattCredentials): Promise<void> {
+    this.saves++;
+    this.records.set(credentials.cicId, credentials);
   }
 }
 
@@ -61,26 +67,42 @@ const expiredTokens = (): QuattTokens => ({
   expiresAt: Date.now() - 1_000,
 });
 
+const repairedTokens = (): QuattTokens => ({
+  idToken: 'repaired-id-token',
+  refreshToken: 'repaired-refresh-token',
+  expiresAt: Date.now() + 3_600_000,
+});
+
 const authHeaderOf = (call: any[]): string => call[call.length - 1].additionalHeaders.Authorization;
 
 describe('QuattRemoteApiClient', () => {
-  let settings: FakeSettings;
-  let store: QuattTokenStore;
+  let backend: FakeBackend;
+  let manager: QuattCredentialManager;
 
   beforeEach(() => {
-    jest.clearAllMocks();
-    settings = new FakeSettings();
-    store = new QuattTokenStore(settings);
+    // mockReset, unlike clearAllMocks, also drops implementations such as mockResolvedValue,
+    // so no test depends on what an earlier one left behind.
+    mockGet.mockReset();
+    mockCreate.mockReset();
+    mockReplace.mockReset();
+    MockedRestClient.mockReset();
+    applyRestClientMock();
+
+    backend = new FakeBackend();
+    const tokenClient = new QuattRemoteApiClient('1.0.0');
+    manager = new QuattCredentialManager(backend, (tokens) => tokenClient.requestFreshTokens(tokens));
   });
 
-  const clientFor = (cicId: string, tokens: QuattTokens) => {
-    store.saveCredentials({cicId, installationId: 'inst-1', tokens});
-    return new QuattRemoteApiClient('1.0.0', tokens, cicId, 'inst-1', store.sourceFor(cicId));
+  const pair = (cicId: string, tokens: QuattTokens, installationId = 'inst-1') => {
+    backend.records.set(cicId, {cicId, installationId, tokens});
   };
+
+  const clientFor = (cicId: string) => new QuattRemoteApiClient('1.0.0', manager.sourceFor(cicId));
 
   describe('recovering from a rejected token', () => {
     it('refreshes and retries once when the API answers 401', async () => {
-      const client = clientFor('CIC-1', validTokens());
+      pair('CIC-1', validTokens());
+      const client = clientFor('CIC-1');
 
       // The token has not expired locally, but the server rejects it anyway.
       mockGet
@@ -96,107 +118,92 @@ describe('QuattRemoteApiClient', () => {
       expect(authHeaderOf(mockGet.mock.calls[1])).toBe('Bearer recovered-id-token');
     });
 
-    it('persists the recovered token so other devices pick it up', async () => {
-      const client = clientFor('CIC-1', validTokens());
+    it('stores the recovered token on the CiC so other devices pick it up', async () => {
+      pair('CIC-1', validTokens());
 
       mockGet
         .mockRejectedValueOnce(httpError(401))
         .mockResolvedValueOnce(chillsResponse);
       mockCreate.mockResolvedValueOnce(refreshResponse('recovered-id-token'));
 
-      await client.getChills();
+      await clientFor('CIC-1').getChills();
 
-      expect(store.getCredentials('CIC-1')?.tokens.idToken).toBe('recovered-id-token');
+      expect(backend.records.get('CIC-1')?.tokens.idToken).toBe('recovered-id-token');
     });
 
     it('retries a rejected write as well', async () => {
-      const client = clientFor('CIC-1', validTokens());
+      pair('CIC-1', validTokens());
 
       mockReplace
         .mockRejectedValueOnce(httpError(401))
         .mockResolvedValueOnce({statusCode: 200, result: {}});
       mockCreate.mockResolvedValueOnce(refreshResponse('recovered-id-token'));
 
-      await expect(client.updateCicSettings({dayMaxSoundLevel: '45'})).resolves.toBe(true);
+      await expect(clientFor('CIC-1').updateCicSettings({dayMaxSoundLevel: '45'})).resolves.toBe(true);
       expect(mockReplace).toHaveBeenCalledTimes(2);
     });
 
     it('gives up after one retry rather than looping', async () => {
-      const client = clientFor('CIC-1', validTokens());
+      pair('CIC-1', validTokens());
 
       mockGet.mockRejectedValue(httpError(401));
       mockCreate.mockResolvedValueOnce(refreshResponse('still-rejected'));
 
-      await expect(client.getChills()).rejects.toThrow();
+      await expect(clientFor('CIC-1').getChills()).rejects.toThrow();
       expect(mockGet).toHaveBeenCalledTimes(2);
       expect(mockCreate).toHaveBeenCalledTimes(1);
     });
 
+    it('stops refreshing on every poll while the identity stays rejected', async () => {
+      pair('CIC-1', validTokens());
+      const client = clientFor('CIC-1');
+
+      mockGet.mockRejectedValue(httpError(401));
+      mockCreate.mockResolvedValue(refreshResponse('still-rejected'));
+
+      await expect(client.getChills()).rejects.toThrow();
+      const savesAfterFirstPoll = backend.saves;
+
+      // Later polls inside the backoff window go straight to the API and fail, without
+      // another refresh or another write to the store.
+      await expect(client.getChills()).rejects.toThrow();
+      await expect(client.getChills()).rejects.toThrow();
+
+      expect(mockCreate).toHaveBeenCalledTimes(1);
+      expect(backend.saves).toBe(savesAfterFirstPoll);
+      expect(mockGet).toHaveBeenCalledTimes(4);
+    });
+
+    it('does not refresh on a 403, which can be a forbidden action', async () => {
+      pair('CIC-1', validTokens());
+
+      mockCreate.mockRejectedValueOnce(httpError(403));
+
+      await expect(clientFor('CIC-1').updateChillAction('chill-1', {type: 'SET_ON_OFF', on: true})).rejects.toThrow();
+      expect(mockCreate).toHaveBeenCalledTimes(1);
+    });
+
     it('does not refresh on errors that are not auth failures', async () => {
-      const client = clientFor('CIC-1', validTokens());
+      pair('CIC-1', validTokens());
 
       mockGet.mockRejectedValue(httpError(500));
 
-      await expect(client.getChills()).rejects.toThrow();
+      await expect(clientFor('CIC-1').getChills()).rejects.toThrow();
       expect(mockCreate).not.toHaveBeenCalled();
       expect(mockGet).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports a CiC without credentials as not paired', async () => {
+      await expect(clientFor('CIC-unknown').getChills()).rejects.toBeInstanceOf(QuattNotPairedError);
+      expect(mockGet).not.toHaveBeenCalled();
     });
   });
 
   describe('sharing credentials between devices', () => {
     it('refreshes only once when two devices act concurrently', async () => {
-      const cic = clientFor('CIC-1', expiredTokens());
-      const chill = new QuattRemoteApiClient('1.0.0', expiredTokens(), 'CIC-1', 'inst-1', store.sourceFor('CIC-1'));
-
-      mockCreate.mockResolvedValue(refreshResponse('single-refresh'));
-      mockGet.mockResolvedValue(chillsResponse);
-
-      await Promise.all([cic.getChills(), chill.getChills()]);
-
-      // Both clients needed a refresh, but the shared lock collapses it into one call.
-      expect(mockCreate).toHaveBeenCalledTimes(1);
-      expect(authHeaderOf(mockGet.mock.calls[0])).toBe('Bearer single-refresh');
-      expect(authHeaderOf(mockGet.mock.calls[1])).toBe('Bearer single-refresh');
-    });
-
-    it('adopts a token refreshed by another device without refreshing again', async () => {
-      const chill = clientFor('CIC-1', expiredTokens());
-
-      // The CiC device refreshed in the meantime and wrote the result to the shared store.
-      store.updateTokens('CIC-1', {
-        idToken: 'refreshed-elsewhere',
-        refreshToken: 'refresh-token',
-        expiresAt: Date.now() + 3_600_000,
-      });
-      mockGet.mockResolvedValue(chillsResponse);
-
-      await chill.getChills();
-
-      expect(mockCreate).not.toHaveBeenCalled();
-      expect(authHeaderOf(mockGet.mock.calls[0])).toBe('Bearer refreshed-elsewhere');
-    });
-
-    it('picks up an installation id changed by a repair', async () => {
-      const chill = clientFor('CIC-1', validTokens());
-
-      store.saveCredentials({cicId: 'CIC-1', installationId: 'inst-after-repair', tokens: validTokens()});
-      mockGet.mockResolvedValue(chillsResponse);
-
-      await chill.getChills();
-
-      expect(mockGet.mock.calls[0][0]).toContain('/me/installation/inst-after-repair/devices/chills');
-    });
-
-    it('refreshes only once when devices build their own stores over one settings object', async () => {
-      // How the drivers actually wire it: quatt_heatpump/device.ts and quatt_chill/device.ts
-      // each construct `new QuattTokenStore(this.homey.settings, ...)` in their own onInit,
-      // so the CiC and every Chill hold a different store instance backed by the same settings.
-      store.saveCredentials({cicId: 'CIC-1', installationId: 'inst-1', tokens: expiredTokens()});
-
-      const cicStore = new QuattTokenStore(settings);
-      const chillStore = new QuattTokenStore(settings);
-      const cic = new QuattRemoteApiClient('1.0.0', expiredTokens(), 'CIC-1', 'inst-1', cicStore.sourceFor('CIC-1'));
-      const chill = new QuattRemoteApiClient('1.0.0', expiredTokens(), 'CIC-1', 'inst-1', chillStore.sourceFor('CIC-1'));
+      pair('CIC-1', expiredTokens());
+      const cic = clientFor('CIC-1');
+      const chill = clientFor('CIC-1');
 
       mockCreate.mockResolvedValue(refreshResponse('single-refresh'));
       mockGet.mockResolvedValue(chillsResponse);
@@ -208,14 +215,10 @@ describe('QuattRemoteApiClient', () => {
       expect(authHeaderOf(mockGet.mock.calls[1])).toBe('Bearer single-refresh');
     });
 
-    it('burns the refresh token only once when two devices are rejected at the same time', async () => {
-      // Both devices hold a token that looks valid locally but the API rejects, which is
-      // exactly the post-repair state. The second device must adopt what the first
-      // refreshed instead of spending the (now already used) refresh token again.
-      store.saveCredentials({cicId: 'CIC-1', installationId: 'inst-1', tokens: validTokens()});
-
-      const cic = new QuattRemoteApiClient('1.0.0', validTokens(), 'CIC-1', 'inst-1', new QuattTokenStore(settings).sourceFor('CIC-1'));
-      const chill = new QuattRemoteApiClient('1.0.0', validTokens(), 'CIC-1', 'inst-1', new QuattTokenStore(settings).sourceFor('CIC-1'));
+    it('spends the refresh token only once when two devices are rejected at the same time', async () => {
+      pair('CIC-1', validTokens());
+      const cic = clientFor('CIC-1');
+      const chill = clientFor('CIC-1');
 
       mockGet
         .mockRejectedValueOnce(httpError(401))
@@ -228,36 +231,13 @@ describe('QuattRemoteApiClient', () => {
       expect(mockCreate).toHaveBeenCalledTimes(1);
       expect(authHeaderOf(mockGet.mock.calls[2])).toBe('Bearer recovered-once');
       expect(authHeaderOf(mockGet.mock.calls[3])).toBe('Bearer recovered-once');
-      expect(store.getCredentials('CIC-1')?.tokens.idToken).toBe('recovered-once');
     });
 
-    it('still refreshes when the rejected token is the one the store holds', async () => {
-      // The collapse above must not swallow a genuine rejection: with nobody else
-      // refreshing, a 401 has to reach the refresh endpoint.
-      const client = clientFor('CIC-1', validTokens());
+    it('uses the token and installation id a repair stored, from one record', async () => {
+      pair('CIC-1', validTokens());
+      const client = clientFor('CIC-1');
 
-      mockGet
-        .mockRejectedValueOnce(httpError(401))
-        .mockResolvedValueOnce(chillsResponse);
-      mockCreate.mockResolvedValueOnce(refreshResponse('refreshed-after-401'));
-
-      await client.getChills();
-
-      expect(mockCreate).toHaveBeenCalledTimes(1);
-      expect(authHeaderOf(mockGet.mock.calls[1])).toBe('Bearer refreshed-after-401');
-    });
-
-    it('lets a client the driver keeps alive adopt what a repair wrote', async () => {
-      // QuattChillDriver caches one client per installation for the life of the app, so
-      // the client that survives a Repair has to notice the new identity rather than keep
-      // using the tokens it was constructed with.
-      const client = clientFor('CIC-1', validTokens());
-
-      store.saveCredentials({
-        cicId: 'CIC-1',
-        installationId: 'inst-after-repair',
-        tokens: {idToken: 'repaired-id-token', refreshToken: 'repaired-refresh-token', expiresAt: Date.now() + 3_600_000},
-      });
+      pair('CIC-1', repairedTokens(), 'inst-after-repair');
       mockGet.mockResolvedValue(chillsResponse);
 
       await client.getChills();
@@ -267,35 +247,9 @@ describe('QuattRemoteApiClient', () => {
       expect(authHeaderOf(mockGet.mock.calls[0])).toBe('Bearer repaired-id-token');
     });
 
-    it('does not write a refresh over an identity a repair stored while it was in flight', async () => {
-      // Repair does not take the refresh lock. A refresh of the old identity that is
-      // already on the wire when the Repair lands must not put that identity back.
-      const client = clientFor('CIC-1', expiredTokens());
-
-      let finishRefresh!: (response: unknown) => void;
-      mockCreate.mockReturnValueOnce(new Promise((resolve) => {
-        finishRefresh = resolve;
-      }));
-      mockGet.mockResolvedValue(chillsResponse);
-
-      const call = client.getChills();
-      await new Promise((resolve) => setImmediate(resolve));
-
-      store.saveCredentials({
-        cicId: 'CIC-1',
-        installationId: 'inst-after-repair',
-        tokens: {idToken: 'repaired-id-token', refreshToken: 'repaired-refresh-token', expiresAt: Date.now() + 3_600_000},
-      });
-      finishRefresh(refreshResponse('stale-refresh-of-old-identity'));
-      await call;
-
-      expect(store.getCredentials('CIC-1')?.tokens.idToken).toBe('repaired-id-token');
-      expect(store.getCredentials('CIC-1')?.tokens.refreshToken).toBe('repaired-refresh-token');
-      expect(authHeaderOf(mockGet.mock.calls[0])).toBe('Bearer repaired-id-token');
-    });
-
-    it('recovers when a repair lands while a rejected request is being refreshed', async () => {
-      const client = clientFor('CIC-1', validTokens());
+    it('retries against the installation of a repair that landed during the refresh', async () => {
+      pair('CIC-1', validTokens());
+      const client = clientFor('CIC-1');
 
       let finishRefresh!: (response: unknown) => void;
       mockGet
@@ -308,27 +262,13 @@ describe('QuattRemoteApiClient', () => {
       const call = client.getChills();
       await new Promise((resolve) => setImmediate(resolve));
 
-      store.saveCredentials({
-        cicId: 'CIC-1',
-        installationId: 'inst-1',
-        tokens: {idToken: 'repaired-id-token', refreshToken: 'repaired-refresh-token', expiresAt: Date.now() + 3_600_000},
-      });
+      await manager.saveCredentials({cicId: 'CIC-1', installationId: 'inst-after-repair', tokens: repairedTokens()});
       finishRefresh(refreshResponse('stale-refresh-of-old-identity'));
       await call;
 
-      expect(store.getCredentials('CIC-1')?.tokens.idToken).toBe('repaired-id-token');
+      expect(backend.records.get('CIC-1')?.tokens.idToken).toBe('repaired-id-token');
+      expect(mockGet.mock.calls[1][0]).toContain('/me/installation/inst-after-repair/devices/chills');
       expect(authHeaderOf(mockGet.mock.calls[1])).toBe('Bearer repaired-id-token');
-    });
-
-    it('still works without a shared store, for the pairing flow', async () => {
-      const client = new QuattRemoteApiClient('1.0.0', expiredTokens(), 'CIC-1', 'inst-1');
-
-      mockCreate.mockResolvedValueOnce(refreshResponse('standalone-refresh'));
-      mockGet.mockResolvedValue(chillsResponse);
-
-      await client.getChills();
-
-      expect(authHeaderOf(mockGet.mock.calls[0])).toBe('Bearer standalone-refresh');
     });
   });
 });

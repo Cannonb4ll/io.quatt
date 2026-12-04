@@ -1,4 +1,44 @@
 import Homey from 'homey';
+import {QuattCredentialManager, QuattCredentials, QuattCredentialsBackend, QuattRemoteApiClient, QuattTokens} from './lib/quatt';
+
+/**
+ * Keeps the remote API credentials of a CiC in the store of that CiC device, the single
+ * source for the CiC and every Chill of its installation. Device stores can't be read
+ * through the Web API, unlike app settings, and deleting the CiC device takes the
+ * credentials with it.
+ */
+class CicDeviceCredentialsBackend implements QuattCredentialsBackend {
+    constructor(private readonly homey: Homey.App['homey']) {
+    }
+
+    private async findCicDevice(cicId: string): Promise<Homey.Device | null> {
+        const driver = this.homey.drivers.getDriver('quatt_heatpump');
+        await driver.ready();
+        const device = driver.getDevices().find((candidate) => candidate.getStoreValue('remoteCicId') === cicId);
+        return device ?? null;
+    }
+
+    async load(cicId: string): Promise<QuattCredentials | null> {
+        const device = await this.findCicDevice(cicId);
+        if (!device) {
+            return null;
+        }
+
+        const tokens = device.getStoreValue('remoteTokens') as QuattTokens | undefined;
+        const installationId = device.getStoreValue('remoteInstallationId') as string | undefined;
+        return tokens && installationId ? {cicId, installationId, tokens} : null;
+    }
+
+    async save(credentials: QuattCredentials): Promise<void> {
+        const device = await this.findCicDevice(credentials.cicId);
+        if (!device) {
+            throw new Error(`No Quatt CiC device found for CiC ${credentials.cicId}`);
+        }
+
+        await device.setStoreValue('remoteTokens', credentials.tokens);
+        await device.setStoreValue('remoteInstallationId', credentials.installationId);
+    }
+}
 
 
 
@@ -14,8 +54,24 @@ class Quatt extends Homey.App {
     private settingsExist: boolean = false;
     private appSettings: AppSettings = {};
 
+    /** Remote API credentials, shared by the CiC and every Chill device. */
+    credentials!: QuattCredentialManager;
+
     async onInit() {
         this.log(`${this.homey.manifest.id} started`);
+
+        const tokenClient = new QuattRemoteApiClient(this.homey.manifest.version);
+        this.credentials = new QuattCredentialManager(
+            new CicDeviceCredentialsBackend(this.homey),
+            (tokens) => tokenClient.requestFreshTokens(tokens),
+            this.log.bind(this)
+        );
+
+        // A development build of the shared credentials kept them in app settings, which the
+        // Web API can read. The CiC device store is the source again, so drop that copy.
+        if (this.homey.settings.getKeys().includes('remoteCredentials')) {
+            this.homey.settings.unset('remoteCredentials');
+        }
 
         await this.initGlobalVars();
         await this.initSettings();

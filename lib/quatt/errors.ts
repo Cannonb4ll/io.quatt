@@ -22,3 +22,14 @@ export class DeviceUnavailableError extends Error {
     this.name = 'DeviceUnavailableError';
   }
 }
+
+/**
+ * There are no remote API credentials for the CiC: it was never paired through Repair,
+ * or the CiC device has been removed.
+ */
+export class QuattNotPairedError extends QuattApiError {
+  constructor(message: string = 'Not authenticated or CIC not paired') {
+    super(message);
+    this.name = 'QuattNotPairedError';
+  }
+}

@@ -1,5 +1,5 @@
 import Homey from 'homey';
-import {QuattChill, QuattRemoteApiClient, QuattTokenStore, QuattTokens} from '../../lib/quatt';
+import {QuattChill, QuattCredentialsProvider, QuattRemoteApiClient} from '../../lib/quatt';
 
 interface ChillsCacheEntry {
     fetchedAt: number;
@@ -8,54 +8,35 @@ interface ChillsCacheEntry {
 }
 
 class QuattChillDriver extends Homey.Driver {
-    // One remote API client per installation, owned by the driver and shared by
-    // all Chill devices of that installation.
+    // One remote API client per CiC, owned by the driver and shared by all Chill
+    // devices of that installation.
     private remoteApiClients: Map<string, QuattRemoteApiClient> = new Map();
 
-    // Cached chills responses per installation, so interval polls of multiple
-    // Chill devices trigger one API call per interval instead of one each.
+    // Cached chills responses per CiC, so interval polls of multiple Chill devices
+    // trigger one API call per interval instead of one each.
     private chillsCache: Map<string, ChillsCacheEntry> = new Map();
-
-    private tokenStoreInstance: QuattTokenStore | null = null;
 
     async onInit() {
         this.log('Quatt Chill driver has been initialized');
     }
 
-    // Built lazily because this.homey is not available while fields initialize.
-    get tokenStore(): QuattTokenStore {
-        if (!this.tokenStoreInstance) {
-            this.tokenStoreInstance = new QuattTokenStore(this.homey.settings, this.log.bind(this));
-        }
-        return this.tokenStoreInstance;
-    }
-
-    // The driver owns the client, and the client reads its credentials from the shared
-    // store rather than from the snapshot the device passed in: a Repair on the CiC
-    // writes there, so a client built before the Repair keeps working afterwards.
-    getRemoteApiClient(installationId: string, config: {tokens: QuattTokens; cicId: string}): QuattRemoteApiClient {
-        let client = this.remoteApiClients.get(installationId);
+    // The client reads its credentials from the CiC through the app's credential manager on
+    // every request, so a client built before a Repair keeps working afterwards.
+    getRemoteApiClient(cicId: string): QuattRemoteApiClient {
+        let client = this.remoteApiClients.get(cicId);
         if (!client) {
-            client = new QuattRemoteApiClient(
-                this.homey.app.manifest.version,
-                config.tokens,
-                config.cicId,
-                installationId,
-                this.tokenStore.sourceFor(config.cicId)
-            );
-            this.remoteApiClients.set(installationId, client);
+            const app = this.homey.app as unknown as QuattCredentialsProvider;
+            client = new QuattRemoteApiClient(this.homey.app.manifest.version, app.credentials.sourceFor(cicId));
+            this.remoteApiClients.set(cicId, client);
         }
         return client;
     }
 
-    async getChills(installationId: string, options: {allowCached?: boolean} = {}): Promise<QuattChill[]> {
-        const client = this.remoteApiClients.get(installationId);
-        if (!client) {
-            throw new Error(`No Quatt remote API client available for installation ${installationId}`);
-        }
+    async getChills(cicId: string, options: {allowCached?: boolean} = {}): Promise<QuattChill[]> {
+        const client = this.getRemoteApiClient(cicId);
 
-        const entry = this.chillsCache.get(installationId) ?? {fetchedAt: 0, chills: [], inflight: null};
-        this.chillsCache.set(installationId, entry);
+        const entry = this.chillsCache.get(cicId) ?? {fetchedAt: 0, chills: [], inflight: null};
+        this.chillsCache.set(cicId, entry);
 
         if (options.allowCached) {
             if (entry.inflight) return entry.inflight;
@@ -112,27 +93,18 @@ class QuattChillDriver extends Homey.Driver {
             if (!remoteCicId) {
                 continue;
             }
+
+            const app = this.homey.app as unknown as QuattCredentialsProvider;
+            const credentials = await app.credentials.getCredentials(remoteCicId);
+            if (!credentials) {
+                continue;
+            }
+            // Only counted once the credentials are there, so a CiC that still needs a Repair
+            // ends in the noRemoteControl message, which tells the user to run it.
             devicesWithRemoteControl++;
 
-            let credentials = this.tokenStore.getCredentials(remoteCicId);
-
-            if (!credentials) {
-                const remoteTokens = device.getStoreValue('remoteTokens') as QuattTokens | undefined;
-                const remoteInstallationId = device.getStoreValue('remoteInstallationId') as string | undefined;
-                if (!remoteTokens || !remoteInstallationId) {
-                    continue;
-                }
-                credentials = this.tokenStore.migrateFromDevice(remoteCicId, remoteTokens, remoteInstallationId);
-            }
-
             try {
-                const remoteClient = new QuattRemoteApiClient(
-                    this.homey.app.manifest.version,
-                    credentials.tokens,
-                    credentials.cicId,
-                    credentials.installationId,
-                    this.tokenStore.sourceFor(credentials.cicId)
-                );
+                const remoteClient = this.getRemoteApiClient(credentials.cicId);
 
                 if (await remoteClient.hasChills().catch(() => false)) {
                     installationHasChills = true;
@@ -149,12 +121,14 @@ class QuattChillDriver extends Homey.Driver {
                             cicId: credentials.cicId,
                             installationId: credentials.installationId,
                         },
-                        // Only the CiC reference is stored; the credentials themselves stay in
-                        // the shared store so a Repair on the CiC keeps this device working.
+                        // The Chill uses the credentials of its CiC (remoteCicId), so a Repair on
+                        // the CiC also covers this device. The token copy is only there so that a
+                        // downgrade to a version that reads tokens from the Chill keeps working.
                         store: {
                             chillUuid: chill.uuid,
                             remoteCicId: credentials.cicId,
                             remoteInstallationId: credentials.installationId,
+                            remoteTokens: credentials.tokens,
                         },
                     });
                 }
