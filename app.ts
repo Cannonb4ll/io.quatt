@@ -12,7 +12,13 @@ class CicDeviceCredentialsBackend implements QuattCredentialsBackend {
     }
 
     private async findCicDevice(cicId: string): Promise<Homey.Device | null> {
-        const driver = this.homey.drivers.getDriver('quatt_heatpump');
+        let driver: Homey.Driver;
+        try {
+            driver = this.homey.drivers.getDriver('quatt_heatpump');
+        } catch (error) {
+            // The heatpump driver isn't initialised yet while the app starts.
+            return null;
+        }
         await driver.ready();
         const device = driver.getDevices().find((candidate) => candidate.getStoreValue('remoteCicId') === cicId);
         return device ?? null;
@@ -35,8 +41,10 @@ class CicDeviceCredentialsBackend implements QuattCredentialsBackend {
             throw new Error(`No Quatt CiC device found for CiC ${credentials.cicId}`);
         }
 
-        await device.setStoreValue('remoteTokens', credentials.tokens);
+        // Installation id first: a request that reads in between then never pairs new tokens
+        // with the installation of the identity they replace.
         await device.setStoreValue('remoteInstallationId', credentials.installationId);
+        await device.setStoreValue('remoteTokens', credentials.tokens);
     }
 }
 

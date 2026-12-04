@@ -1,6 +1,6 @@
 import Homey from 'homey';
 import {QuattChill, QuattRemoteApiClient} from '../../lib/quatt';
-import {QuattNotPairedError} from '../../lib/quatt/errors';
+import {QuattCredentialsRejectedError, QuattNotPairedError} from '../../lib/quatt/errors';
 
 interface QuattChillDeviceSettings {
     updateInterval: number;
@@ -32,6 +32,13 @@ interface ChillDriver {
 class QuattChillDevice extends Homey.Device {
     private static readonly HISTORY_BUCKET_MS = 5 * 60 * 1000;
     private static readonly HISTORY_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+    /**
+     * quatt_chill comes before quatt_heatpump in app.json, so right after the app starts the CiC
+     * that holds the credentials may not be initialised yet. Missing credentials only make the
+     * Chill unavailable once this has passed.
+     */
+    private static readonly STARTUP_GRACE_MS = 2 * 60 * 1000;
+    private initializedAt = Date.now();
 
     private remoteClient: QuattRemoteApiClient | null = null;
     private remoteCicId: string | null = null;
@@ -48,6 +55,7 @@ class QuattChillDevice extends Homey.Device {
     async onInit() {
         this.log('Initialization device: Quatt Chill');
 
+        this.initializedAt = Date.now();
         this.chillUuid = this.getStoreValue('chillUuid') as string | null;
         this.remoteCicId = (this.getStoreValue('remoteCicId') as string | undefined) ?? null;
 
@@ -272,10 +280,16 @@ class QuattChillDevice extends Homey.Device {
                 await this.setAvailable();
             }
         } catch (error) {
+            if (error instanceof QuattNotPairedError && Date.now() - this.initializedAt < QuattChillDevice.STARTUP_GRACE_MS) {
+                this.log('No remote credentials yet, waiting for the Quatt CiC to initialise');
+                return;
+            }
             this.log('Unable to update Chill capabilities:', error);
             const message = error instanceof QuattNotPairedError
                 ? this.homey.__('device.chill.cicNotPaired')
-                : error instanceof Error ? error.message : String(error);
+                : error instanceof QuattCredentialsRejectedError
+                    ? this.homey.__('device.chill.credentialsRejected')
+                    : error instanceof Error ? error.message : String(error);
             await this.setUnavailable(message).catch(this.error);
         }
     }

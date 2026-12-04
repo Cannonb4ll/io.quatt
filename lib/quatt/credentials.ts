@@ -1,4 +1,4 @@
-import {QuattApiError} from './errors';
+import {QuattApiError, QuattNotPairedError} from './errors';
 import {QuattTokens} from './remote-api';
 
 export interface QuattCredentials {
@@ -61,6 +61,7 @@ interface AuthFailureState {
 export class QuattCredentialManager {
     static readonly UNAUTHORIZED_BACKOFF_MIN_MS = 60 * 1000;
     static readonly UNAUTHORIZED_BACKOFF_MAX_MS = 60 * 60 * 1000;
+    static readonly REFRESH_TIMEOUT_MS = 15 * 1000;
 
     private readonly inflightRefreshes = new Map<string, Promise<QuattCredentials>>();
     private readonly authFailures = new Map<string, AuthFailureState>();
@@ -71,6 +72,7 @@ export class QuattCredentialManager {
         private readonly logger: (...args: any[]) => void = () => {
         },
         private readonly now: () => number = Date.now,
+        private readonly refreshTimeoutMs: number = QuattCredentialManager.REFRESH_TIMEOUT_MS,
     ) {
     }
 
@@ -105,7 +107,7 @@ export class QuattCredentialManager {
     private async doRefresh(cicId: string, rejectedIdToken?: string): Promise<QuattCredentials> {
         const current = await this.getCredentials(cicId);
         if (!current) {
-            throw new QuattApiError(`No Quatt remote credentials for CiC ${cicId}`);
+            throw new QuattNotPairedError(`No Quatt remote credentials for CiC ${cicId}`);
         }
 
         // A refresh that finished just before this one was asked for already did the work.
@@ -116,18 +118,43 @@ export class QuattCredentialManager {
             return current;
         }
 
-        const tokens = await this.refresher(current.tokens);
+        const tokens = await this.withTimeout(this.refresher(current.tokens));
 
         // A Repair doesn't wait for a refresh. If one stored a new identity while ours was in
-        // flight, the new identity wins: writing our result would undo the Repair.
+        // flight, the new identity wins: writing our result would undo the Repair. And if the
+        // CiC was removed meanwhile, its credentials must not come back.
         const latest = await this.getCredentials(cicId);
-        if (latest && latest.tokens.idToken !== current.tokens.idToken) {
+        if (!latest) {
+            throw new QuattNotPairedError(`No Quatt remote credentials for CiC ${cicId}`);
+        }
+        if (latest.tokens.idToken !== current.tokens.idToken) {
             return latest;
         }
 
         const refreshed = {...current, tokens};
         await this.backend.save(refreshed);
         return refreshed;
+    }
+
+    /**
+     * Bound the refresh, so a stalled request can't hold up every device of this CiC until the
+     * socket times out minutes later. Everyone waiting gets the error, and the next request
+     * starts a new refresh.
+     */
+    private async withTimeout<T>(promise: Promise<T>): Promise<T> {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const timeout = new Promise<never>((_, reject) => {
+            timer = setTimeout(
+                () => reject(new QuattApiError(`Token refresh timed out after ${this.refreshTimeoutMs / 1000}s`)),
+                this.refreshTimeoutMs
+            );
+        });
+
+        try {
+            return await Promise.race([promise, timeout]);
+        } finally {
+            clearTimeout(timer);
+        }
     }
 
     isUnauthorizedBackoffActive(cicId: string): boolean {

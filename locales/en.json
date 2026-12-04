@@ -32,7 +32,8 @@
   "device": {
     "chill": {
       "notLinked": "Quatt Chill is not linked yet. Add it again from a Quatt with Remote Control enabled.",
-      "cicNotPaired": "The Quatt CiC of this Chill has no Remote Control access. Run 'Repair' on the Quatt CiC device."
+      "cicNotPaired": "The Quatt CiC of this Chill has no Remote Control access. Run 'Repair' on the Quatt CiC device.",
+      "credentialsRejected": "Quatt no longer accepts the Remote Control access of this Chill's CiC. Run 'Repair' on the Quatt CiC device."
     }
   }
 }

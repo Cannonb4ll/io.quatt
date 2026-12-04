@@ -1,5 +1,5 @@
 import {QuattCredentialManager, QuattCredentials, QuattCredentialsBackend} from './credentials';
-import {QuattApiError} from './errors';
+import {QuattApiError, QuattNotPairedError} from './errors';
 import {QuattTokens} from './remote-api';
 
 class FakeBackend implements QuattCredentialsBackend {
@@ -86,6 +86,33 @@ describe('QuattCredentialManager', () => {
     await Promise.all([manager.refresh('CIC-1'), manager.refresh('CIC-2')]);
 
     expect(refresher).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not bring back credentials for a CiC that was removed during the refresh', async () => {
+    pair('old', now - 1);
+    refresher.mockImplementationOnce(async () => {
+      backend.records.delete('CIC-1');
+      return tokens('fresh', now + 3_600_000);
+    });
+
+    await expect(manager.refresh('CIC-1')).rejects.toBeInstanceOf(QuattNotPairedError);
+    expect(backend.records.has('CIC-1')).toBe(false);
+  });
+
+  it('gives up on a stalled refresh, so the next caller can start a new one', async () => {
+    jest.useFakeTimers();
+    try {
+      pair('old', now - 1);
+      refresher.mockReturnValueOnce(new Promise(() => {}));
+
+      const stalled = expect(manager.refresh('CIC-1')).rejects.toThrow('timed out');
+      await jest.advanceTimersByTimeAsync(QuattCredentialManager.REFRESH_TIMEOUT_MS);
+      await stalled;
+
+      await expect(manager.refresh('CIC-1')).resolves.toMatchObject({tokens: {idToken: 'fresh'}});
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   describe('backoff after a refresh that did not help', () => {

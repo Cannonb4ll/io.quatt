@@ -1,5 +1,5 @@
 import {RestClient, IRestResponse} from "typed-rest-client/RestClient";
-import { QuattApiError, QuattNotPairedError } from './errors';
+import { QuattApiError, QuattCredentialsRejectedError, QuattNotPairedError } from './errors';
 import { QuattCredentials, QuattCredentialSource } from './credentials';
 
 // Firebase Configuration
@@ -243,8 +243,11 @@ export class QuattRemoteApiClient {
             source.reportAuthorized();
             return response;
         } catch (error) {
-            if (!QuattRemoteApiClient._isUnauthorized(error) || source.isUnauthorizedBackoffActive()) {
+            if (!QuattRemoteApiClient._isUnauthorized(error)) {
                 throw error;
+            }
+            if (source.isUnauthorizedBackoffActive()) {
+                throw new QuattCredentialsRejectedError();
             }
 
             const refreshed = await source.refresh(credentials.tokens.idToken);
@@ -255,6 +258,7 @@ export class QuattRemoteApiClient {
             } catch (retryError) {
                 if (QuattRemoteApiClient._isUnauthorized(retryError)) {
                     source.reportUnauthorized();
+                    throw new QuattCredentialsRejectedError();
                 }
                 throw retryError;
             }

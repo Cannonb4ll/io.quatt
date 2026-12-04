@@ -1,7 +1,7 @@
 import {RestClient} from 'typed-rest-client/RestClient';
 import {QuattRemoteApiClient, QuattTokens} from './remote-api';
 import {QuattCredentialManager, QuattCredentials, QuattCredentialsBackend} from './credentials';
-import {QuattNotPairedError} from './errors';
+import {QuattCredentialsRejectedError, QuattNotPairedError} from './errors';
 
 jest.mock('typed-rest-client/RestClient');
 
@@ -149,7 +149,7 @@ describe('QuattRemoteApiClient', () => {
       mockGet.mockRejectedValue(httpError(401));
       mockCreate.mockResolvedValueOnce(refreshResponse('still-rejected'));
 
-      await expect(clientFor('CIC-1').getChills()).rejects.toThrow();
+      await expect(clientFor('CIC-1').getChills()).rejects.toBeInstanceOf(QuattCredentialsRejectedError);
       expect(mockGet).toHaveBeenCalledTimes(2);
       expect(mockCreate).toHaveBeenCalledTimes(1);
     });
@@ -166,8 +166,8 @@ describe('QuattRemoteApiClient', () => {
 
       // Later polls inside the backoff window go straight to the API and fail, without
       // another refresh or another write to the store.
-      await expect(client.getChills()).rejects.toThrow();
-      await expect(client.getChills()).rejects.toThrow();
+      await expect(client.getChills()).rejects.toBeInstanceOf(QuattCredentialsRejectedError);
+      await expect(client.getChills()).rejects.toBeInstanceOf(QuattCredentialsRejectedError);
 
       expect(mockCreate).toHaveBeenCalledTimes(1);
       expect(backend.saves).toBe(savesAfterFirstPoll);

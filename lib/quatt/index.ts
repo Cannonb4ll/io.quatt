@@ -3,6 +3,7 @@ import {RestClient} from "typed-rest-client/RestClient";
 import { QuattApiError, QuattNetworkError } from './errors';
 
 export { QuattRemoteApiClient, QuattTokens, QuattRemoteSettings, QuattChill, QuattChillAction, QuattChillFanMode, QuattChillMode } from './remote-api';
+export { QuattApiError, QuattCredentialsRejectedError, QuattNotPairedError } from './errors';
 export { QuattCredentialManager, QuattCredentials, QuattCredentialsBackend, QuattCredentialsProvider, QuattCredentialSource, QuattTokenRefresher } from './credentials';
 
 type OptionalCicStats = CicStats | null;
