@@ -26,60 +26,58 @@ export class QuattLocator {
         let lan = subnet.split('.').slice(0, 3).join('.');
         this.logger(`[QuattHelper] autodiscovering Quatt device on local network, using LAN subnet:`, lan);
 
-        let quattCandidates: string[] = [];
-        let quattIP: string | null = null;
-        let quattHostname: string | null = null;
+        const foundDevices = await this.scanSubnet(lan);
 
-        for (let i = 1; i <= 255; i++) {
-            let host = `${lan}.${i}`;
-
-            let socket = new Socket();
-            let status: string | null = null;
-
-            // Socket connection established, port is open
-            socket.on('connect', function () {
-                status = 'open';
-                socket.end();
-            });
-            socket.setTimeout(1500);// If no response, assume port is not listening
-            socket.on('timeout', function () {
-                status = 'closed';
-                quattCandidates.splice(quattCandidates.indexOf(host), 1);
-                socket.destroy();
-            });
-            socket.on('error', (exception) => {
-                status = 'closed';
-                quattCandidates.splice(quattCandidates.indexOf(host), 1);
-            });
-            socket.on('close', async (exception) => {
-                if (status == 'open') {
-                    try {
-                        let hostname = await this.getQuattHostname(host);
-                        if (hostname !== undefined) {
-                            quattIP = host;
-                            quattHostname = hostname;
-                        }
-                    } catch (error) {
-
-                    }
-                }
-
-                quattCandidates.splice(quattCandidates.indexOf(host), 1);
-            });
-
-            quattCandidates.push(host);
-            socket.connect(8080, host);
-        }
-
-        while (quattCandidates.length > 0) {
-            await new Promise(resolve => setTimeout(resolve, 25));
-        }
-
-        if (quattIP && quattHostname) {
-            return {ip: quattIP, hostname: quattHostname};
+        if (foundDevices.length > 0) {
+            return foundDevices[0];
         } else {
             this.logger('No Quatt device found on the local network');
             throw new Error('No Quatt device found on the local network');
+        }
+    }
+
+    /**
+     * Probe port 8080 on every address of the /24 and ask each open one for its CiC hostname.
+     * Resolves once every probe, including the follow-up data.json request, has settled.
+     */
+    private async scanSubnet(lan: string): Promise<QuattDeviceDetails[]> {
+        const probes: Promise<QuattDeviceDetails | null>[] = [];
+        for (let i = 1; i <= 255; i++) {
+            probes.push(this.probeHost(`${lan}.${i}`));
+        }
+
+        const results = await Promise.all(probes);
+        return results.filter((result): result is QuattDeviceDetails => result !== null);
+    }
+
+    private async probeHost(host: string): Promise<QuattDeviceDetails | null> {
+        const portOpen = await new Promise<boolean>((resolve) => {
+            const socket = new Socket();
+            let open = false;
+
+            socket.setTimeout(1500); // If no response, assume port is not listening
+            socket.on('connect', () => {
+                open = true;
+                socket.end();
+            });
+            socket.on('timeout', () => socket.destroy());
+            socket.on('error', () => socket.destroy());
+            // 'close' fires exactly once, after connect, error or timeout alike
+            socket.on('close', () => resolve(open));
+
+            socket.connect(8080, host);
+        });
+
+        if (!portOpen) {
+            return null;
+        }
+
+        try {
+            const hostname = await this.getQuattHostname(host);
+            return hostname !== undefined ? {ip: host, hostname} : null;
+        } catch (error) {
+            // Not a Quatt device or unreachable
+            return null;
         }
     }
 
@@ -98,52 +96,9 @@ export class QuattLocator {
         let lan = subnet.split('.').slice(0, 3).join('.');
         this.logger(`[QuattHelper] Searching for specific CiC with hostname ${targetHostname} on subnet:`, lan);
 
-        let quattCandidates: string[] = [];
-        let foundDevices: QuattDeviceDetails[] = [];
-
-        for (let i = 1; i <= 255; i++) {
-            let host = `${lan}.${i}`;
-
-            let socket = new Socket();
-            let status: string | null = null;
-
-            socket.on('connect', function () {
-                status = 'open';
-                socket.end();
-            });
-            socket.setTimeout(1500);
-            socket.on('timeout', function () {
-                status = 'closed';
-                quattCandidates.splice(quattCandidates.indexOf(host), 1);
-                socket.destroy();
-            });
-            socket.on('error', (exception) => {
-                status = 'closed';
-                quattCandidates.splice(quattCandidates.indexOf(host), 1);
-            });
-            socket.on('close', async (exception) => {
-                if (status == 'open') {
-                    try {
-                        let hostname = await this.getQuattHostname(host);
-                        if (hostname !== undefined) {
-                            foundDevices.push({ip: host, hostname: hostname});
-                            this.logger(`[QuattHelper] Found CiC at ${host} with hostname: ${hostname}`);
-                        }
-                    } catch (error) {
-                        // Not a Quatt device or unreachable
-                    }
-                }
-
-                quattCandidates.splice(quattCandidates.indexOf(host), 1);
-            });
-
-            quattCandidates.push(host);
-            socket.connect(8080, host);
-        }
-
-        // Wait for all scans to complete
-        while (quattCandidates.length > 0) {
-            await new Promise(resolve => setTimeout(resolve, 25));
+        const foundDevices = await this.scanSubnet(lan);
+        for (const device of foundDevices) {
+            this.logger(`[QuattHelper] Found CiC at ${device.ip} with hostname: ${device.hostname}`);
         }
 
         // Find the device with matching hostname
