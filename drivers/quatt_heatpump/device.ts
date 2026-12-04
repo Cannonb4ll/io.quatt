@@ -1,7 +1,7 @@
 import Homey, {FlowCardTrigger} from 'homey';
 import {QuattClient, QuattRemoteApiClient, QuattTokenStore, QuattTokens} from "../../lib/quatt";
 import {CicHeatpump, CicStats} from "../../lib/quatt/cic-stats";
-import {QuattApiError} from "../../lib/quatt/errors"; // DeviceUnavailableError was unused
+import {QuattApiError, QuattNetworkError} from "../../lib/quatt/errors";
 import {QuattLocator} from "../../lib/quatt/locator";
 import {AppSettings} from "../../app";
 
@@ -16,6 +16,13 @@ class QuattHeatpump extends Homey.Device {
     private quattClient!: QuattClient;
     private remoteClient: QuattRemoteApiClient | null = null;
     private onPollInterval!: NodeJS.Timer;
+
+    // Polling guards: never run two polls at once, and don't scan the whole subnet on every poll
+    private pollInProgress = false;
+    private lastRediscoveryAt = 0;
+    private rediscoveryAttempts = 0;
+    private static readonly REDISCOVERY_MIN_DELAY_MS = 60 * 1000;
+    private static readonly REDISCOVERY_MAX_DELAY_MS = 15 * 60 * 1000;
 
     private capabilitiesUpdated = false;
     private multipleHeatpumps = false;
@@ -140,11 +147,18 @@ class QuattHeatpump extends Homey.Device {
         }
 
         await this.initDeviceSettings();
-        await this.initCapabilities();
+        try {
+            await this.initCapabilities();
+        } catch (error) {
+            // Don't let an unreachable CiC abort onInit: polling below must still start so the device can recover.
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            this.log(`Unable to initialize capabilities, will retry while polling: ${errorMessage}`);
+            this.setUnavailable(this.homey.__('error.unableToConnectToDevice')).catch(this.error);
+        }
         await this.registerTriggers();
         await this.registerConditionListeners();
         await this.registerActionListeners();
-        await this.setCapabilityValues();
+        await this.pollCapabilityValues();
 
         // Get update interval from settings, default to 5 seconds if not set
         const settings = this.getSettings() as QuattDeviceSettings;
@@ -265,6 +279,10 @@ class QuattHeatpump extends Homey.Device {
                 return false;
             }
 
+            if (!this.capabilitiesUpdated) {
+                await this.initCapabilities();
+            }
+
             return await this.updateAllCapabilities(cicStats);
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : String(error);
@@ -273,13 +291,26 @@ class QuattHeatpump extends Homey.Device {
         }
     }
 
-    async setCapabilityValues(): Promise<boolean> {
-        if (!this.getAvailable()) {
-            this.log('Device is not available, skipping capability value setting. Rediscovering device...');
-            await this.rediscoverQuattCiC();
-            return false; // If the device is not available, skip setting capability values
+    /**
+     * Entry point for the polling interval. Skips a tick while the previous poll (which may include a
+     * subnet scan) is still running, so slow polls can't pile up on top of each other.
+     */
+    async pollCapabilityValues(): Promise<void> {
+        if (this.pollInProgress) {
+            return;
         }
 
+        this.pollInProgress = true;
+        try {
+            await this.setCapabilityValues();
+        } catch (error) {
+            this.error('Unexpected error while polling Quatt CiC:', error);
+        } finally {
+            this.pollInProgress = false;
+        }
+    }
+
+    async setCapabilityValues(): Promise<boolean> {
         try {
             const cicStats = await this.quattClient.getCicStats();
 
@@ -288,21 +319,31 @@ class QuattHeatpump extends Homey.Device {
                 return false;
             }
 
-            return await this.updateAllCapabilities(cicStats);
+            if (!this.capabilitiesUpdated) {
+                await this.initCapabilities();
+            }
+
+            const success = await this.updateAllCapabilities(cicStats);
+            this.rediscoveryAttempts = 0;
+            return success;
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : String(error);
-            const isNetworkError = errorMessage.includes('ECONNREFUSED') ||
+            const isNetworkError = error instanceof QuattNetworkError ||
+                errorMessage.includes('ECONNREFUSED') ||
+                errorMessage.includes('ECONNRESET') ||
                 errorMessage.includes('EHOSTUNREACH') ||
                 errorMessage.includes('ENETUNREACH') ||
                 errorMessage.includes('ETIMEDOUT') ||
                 errorMessage.includes('ENOTFOUND') ||
                 errorMessage.includes('EAI_AGAIN');
 
-            if ((error instanceof QuattApiError && isNetworkError) || isNetworkError) {
-                this.log(`Suspected IP address change for device. Current IP: ${this.getStoreValue("address")}. Attempting re-discovery...`);
-                this.setUnavailable(this.homey.__('error.ipChangeSuspected', {message: errorMessage})).catch(this.error);
-                await this.rediscoverQuattCiC();
-
+            if (isNetworkError) {
+                if (this.getAvailable()) {
+                    this.log(`Unable to reach Quatt CiC at ${this.getStoreValue("address")}: ${errorMessage}`);
+                    this.setUnavailable(this.homey.__('error.ipChangeSuspected', {message: errorMessage})).catch(this.error);
+                }
+                // The known IP is retried on every poll; only scan the subnet now and then, in case the IP changed.
+                await this.rediscoverQuattCiCThrottled();
             } else if (error instanceof QuattApiError) {
                 this.log(`QuattApiError (not network related): ${errorMessage}`);
                 this.setUnavailable(this.homey.__('error.apiError', {message: errorMessage})).catch(this.error);
@@ -662,7 +703,7 @@ class QuattHeatpump extends Homey.Device {
             const refreshInterval = 1000 * validatedInterval;
 
             this.log(`[Device] ${this.getName()} - Setting up polling interval: ${refreshInterval}ms (${validatedInterval} seconds)`);
-            this.onPollInterval = setInterval(this.setCapabilityValues.bind(this), refreshInterval);
+            this.onPollInterval = setInterval(this.pollCapabilityValues.bind(this), refreshInterval);
         } catch (error: unknown) {
             const errorMessage = error instanceof Error ? error.message : this.homey.__('error.unknown');
             this.error(`Error setting up capability polling interval: ${errorMessage}`);
@@ -816,18 +857,39 @@ class QuattHeatpump extends Homey.Device {
         return new Promise((resolve) => setTimeout(resolve, ms));
     }
 
+    /**
+     * Scan for the CiC with an increasing delay between scans (1 minute, doubling up to 15 minutes),
+     * because a full subnet scan opens a connection to every address on the network.
+     */
+    private async rediscoverQuattCiCThrottled() {
+        const delay = Math.min(
+            QuattHeatpump.REDISCOVERY_MIN_DELAY_MS * Math.pow(2, this.rediscoveryAttempts),
+            QuattHeatpump.REDISCOVERY_MAX_DELAY_MS
+        );
+        const now = Date.now();
+
+        if (this.rediscoveryAttempts > 0 && now - this.lastRediscoveryAt < delay) {
+            return;
+        }
+
+        this.lastRediscoveryAt = now;
+        this.rediscoveryAttempts++;
+        await this.rediscoverQuattCiC();
+    }
+
     private async rediscoverQuattCiC() {
         const newIp = await this.discoverDeviceOnSubnets();
 
         if (newIp) {
-            this.log(`Device rediscovered at new IP: ${newIp}. Updating device.`);
+            this.log(`Device rediscovered at IP: ${newIp}. Updating device.`);
 
             await this.setIPAddress(newIp);
-            await this.setAvailable();
-            await this.setCapabilityValues();
+            if (await this.setCapabilityValuesWithoutAutodiscovery()) {
+                this.rediscoveryAttempts = 0;
+            }
             return;
         } else {
-            this.log('Device not found on any subnet. Setting device to unavailable.');
+            this.log('Device not found on any subnet. Will keep retrying the last known IP address.');
             this.setUnavailable(this.homey.__('error.unableToAutoDiscoverQuattCiC')).catch(this.error);
         }
     }

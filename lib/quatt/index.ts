@@ -1,6 +1,6 @@
 import {CicStats} from "./cic-stats";
 import {RestClient} from "typed-rest-client/RestClient";
-import { QuattApiError } from './errors';
+import { QuattApiError, QuattNetworkError } from './errors';
 
 export { QuattRemoteApiClient, QuattTokens, QuattRemoteSettings, QuattChill, QuattChillAction, QuattChillFanMode, QuattChillMode } from './remote-api';
 export { QuattTokenStore, QuattCredentials, QuattTokenSource, QuattTokenStoreOptions, REMOTE_CREDENTIALS_SETTINGS_KEY } from './token-store';
@@ -18,11 +18,14 @@ export class QuattClient {
 
     private readonly dataJson: string = "beta/feed/data.json";
     private readonly port: number = 8080;
+    private readonly timeoutMs: number = 5000;
 
     constructor(appVersion: string, deviceAddress: string) {
         this.appVersion = appVersion;
         this.deviceAddress = deviceAddress;
-        this.client = new RestClient(`Homey Quatt App/${this.appVersion}`, this.deviceAddress);
+        // socketTimeout makes the underlying request give up too, instead of lingering for
+        // typed-rest-client's 3 minute default after our own timeout below has already fired.
+        this.client = new RestClient(`Homey Quatt App/${this.appVersion}`, undefined, undefined, {socketTimeout: this.timeoutMs});
     }
 
     setDeviceAddress(deviceAddress: string) {
@@ -30,13 +33,31 @@ export class QuattClient {
     }
 
     async getCicStats(): Promise<OptionalCicStats> {
-        const fetchPromise = this.client.get<OptionalCicStats>(
-            `http://${this.deviceAddress}:${this.port}/${this.dataJson}`
-        );
-        const timeoutPromise = new Promise<never>((_, reject) =>
-            setTimeout(() => reject(new QuattApiError(`Connection to ${this.deviceAddress} timed out after 5 seconds`)), 5000)
-        );
-        const response = await Promise.race([fetchPromise, timeoutPromise]);
+        const url = `http://${this.deviceAddress}:${this.port}/${this.dataJson}`;
+        let timer: NodeJS.Timeout | undefined;
+        const timeoutPromise = new Promise<never>((_, reject) => {
+            timer = setTimeout(
+                () => reject(new QuattNetworkError(`Connection to ${this.deviceAddress} timed out after ${this.timeoutMs / 1000} seconds`)),
+                this.timeoutMs
+            );
+        });
+
+        let response;
+        try {
+            response = await Promise.race([this.client.get<OptionalCicStats>(url), timeoutPromise]);
+        } catch (error) {
+            if (error instanceof QuattApiError) {
+                throw error;
+            }
+            const message = error instanceof Error ? error.message : String(error);
+            // typed-rest-client rejects HTTP error statuses with a statusCode: the CiC did answer.
+            if (typeof (error as {statusCode?: unknown})?.statusCode === 'number') {
+                throw new QuattApiError(`Failed to fetch data from ${this.deviceAddress}: ${message}`);
+            }
+            throw new QuattNetworkError(`Failed to reach ${this.deviceAddress}: ${message}`);
+        } finally {
+            clearTimeout(timer);
+        }
 
         if (response.statusCode != 200) {
             throw new QuattApiError(`Failed to fetch data from ${this.deviceAddress}: Status code ${response.statusCode}`);
