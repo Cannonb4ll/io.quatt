@@ -46,6 +46,15 @@ class CicDeviceCredentialsBackend implements QuattCredentialsBackend {
         await device.setStoreValue('remoteInstallationId', credentials.installationId);
         await device.setStoreValue('remoteTokens', credentials.tokens);
     }
+
+    async saveTokens(cicId: string, tokens: QuattTokens): Promise<void> {
+        const device = await this.findCicDevice(cicId);
+        if (!device) {
+            throw new Error(`No Quatt CiC device found for CiC ${cicId}`);
+        }
+
+        await device.setStoreValue('remoteTokens', tokens);
+    }
 }
 
 

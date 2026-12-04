@@ -16,7 +16,14 @@ export interface QuattCredentials {
 export interface QuattCredentialsBackend {
     load(cicId: string): Promise<QuattCredentials | null>;
 
+    /** Store a whole new identity, from a (re)pair. */
     save(credentials: QuattCredentials): Promise<void>;
+
+    /**
+     * Store refreshed tokens only. A refresh never writes the installation id, so it can't put
+     * back the installation of an identity that a Repair is replacing at the same moment.
+     */
+    saveTokens(cicId: string, tokens: QuattTokens): Promise<void>;
 }
 
 /** Exchanges a refresh token for fresh tokens. */
@@ -127,13 +134,12 @@ export class QuattCredentialManager {
         if (!latest) {
             throw new QuattNotPairedError(`No Quatt remote credentials for CiC ${cicId}`);
         }
-        if (latest.tokens.idToken !== current.tokens.idToken) {
+        if (latest.tokens.idToken !== current.tokens.idToken || latest.installationId !== current.installationId) {
             return latest;
         }
 
-        const refreshed = {...current, tokens};
-        await this.backend.save(refreshed);
-        return refreshed;
+        await this.backend.saveTokens(cicId, tokens);
+        return {...current, tokens};
     }
 
     /**

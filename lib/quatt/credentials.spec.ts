@@ -12,6 +12,13 @@ class FakeBackend implements QuattCredentialsBackend {
   async save(credentials: QuattCredentials): Promise<void> {
     this.records.set(credentials.cicId, credentials);
   }
+  async saveTokens(cicId: string, tokens: QuattTokens): Promise<void> {
+    const current = this.records.get(cicId);
+    if (current) {
+      await this.save({...current, tokens});
+    }
+  }
+
 }
 
 const tokens = (idToken: string, expiresAt: number): QuattTokens => ({idToken, refreshToken: `${idToken}-refresh`, expiresAt});
@@ -86,6 +93,20 @@ describe('QuattCredentialManager', () => {
     await Promise.all([manager.refresh('CIC-1'), manager.refresh('CIC-2')]);
 
     expect(refresher).toHaveBeenCalledTimes(2);
+  });
+
+  it('never writes the installation id, so a Repair half way through keeps its installation', async () => {
+    pair('old', now - 1);
+    refresher.mockImplementationOnce(async () => {
+      // Repair has stored the new installation id, but not its tokens yet.
+      backend.records.set('CIC-1', {...backend.records.get('CIC-1')!, installationId: 'inst-after-repair'});
+      return tokens('fresh', now + 3_600_000);
+    });
+
+    await manager.refresh('CIC-1');
+
+    expect(backend.records.get('CIC-1')?.installationId).toBe('inst-after-repair');
+    expect(backend.records.get('CIC-1')?.tokens.idToken).toBe('old');
   });
 
   it('does not bring back credentials for a CiC that was removed during the refresh', async () => {

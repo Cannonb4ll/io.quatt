@@ -32,6 +32,13 @@ class FakeBackend implements QuattCredentialsBackend {
     this.saves++;
     this.records.set(credentials.cicId, credentials);
   }
+  async saveTokens(cicId: string, tokens: QuattTokens): Promise<void> {
+    const current = this.records.get(cicId);
+    if (current) {
+      await this.save({...current, tokens});
+    }
+  }
+
 }
 
 /** Mimics typed-rest-client, which rejects with an Error carrying a statusCode. */
