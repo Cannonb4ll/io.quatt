@@ -1,5 +1,7 @@
 import Homey from 'homey';
-import {QuattChill, QuattRemoteApiClient, QuattTokens} from '../../lib/quatt';
+import {QuattChill, QuattRemoteApiClient} from '../../lib/quatt';
+import {QuattCredentialsRejectedError, QuattNotPairedError} from '../../lib/quatt/errors';
+import {OutageTracker} from '../../lib/quatt/outage-tracker';
 
 interface QuattChillDeviceSettings {
     updateInterval: number;
@@ -19,21 +21,37 @@ interface ChillHistoryPoint {
 
 /**
  * The methods of QuattChillDriver that devices use. The driver owns one remote
- * API client and one chills cache per installation; devices delegate their
- * data fetching to it. (The driver class itself is not importable as a type
- * because it is exposed via module.exports.)
+ * API client and one chills cache per CiC; devices delegate their data fetching
+ * to it. (The driver class itself is not importable as a type because it is
+ * exposed via module.exports.)
  */
 interface ChillDriver {
-    getRemoteApiClient(installationId: string, config: {tokens: QuattTokens; cicId: string}): QuattRemoteApiClient;
-    getChills(installationId: string, options?: {allowCached?: boolean}): Promise<QuattChill[]>;
+    getRemoteApiClient(cicId: string): QuattRemoteApiClient;
+    getChills(cicId: string, options?: {allowCached?: boolean}): Promise<QuattChill[]>;
 }
 
 class QuattChillDevice extends Homey.Device {
     private static readonly HISTORY_BUCKET_MS = 5 * 60 * 1000;
     private static readonly HISTORY_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+    /**
+     * quatt_chill comes before quatt_heatpump in app.json, so right after the app starts the CiC
+     * that holds the credentials may not be initialised yet. Missing credentials only make the
+     * Chill unavailable once this has passed.
+     */
+    private static readonly STARTUP_GRACE_MS = 2 * 60 * 1000;
+    private initializedAt = Date.now();
 
     private remoteClient: QuattRemoteApiClient | null = null;
-    private remoteInstallationId: string | null = null;
+    private remoteCicId: string | null = null;
+
+    // A single failed call to the Quatt cloud is common and clears on the next poll, so the
+    // Chill only becomes unavailable once polls keep failing for a few minutes.
+    private readonly outage = new OutageTracker();
+
+    // Quatt's cloud briefly reports WARNING_DISCONNECTED now and then while the Chill is fine
+    // (it shows as connected in the Quatt app). Only raise the connection alarm once that status
+    // has lasted a few minutes; clear it as soon as the Chill reports anything else.
+    private readonly disconnected = new OutageTracker(2, 3 * 60 * 1000);
 
     private get chillDriver(): ChillDriver {
         return this.driver as unknown as ChillDriver;
@@ -47,21 +65,19 @@ class QuattChillDevice extends Homey.Device {
     async onInit() {
         this.log('Initialization device: Quatt Chill');
 
+        this.initializedAt = Date.now();
         this.chillUuid = this.getStoreValue('chillUuid') as string | null;
-        const remoteTokens = this.getStoreValue('remoteTokens') as QuattTokens | undefined;
-        const remoteCicId = this.getStoreValue('remoteCicId') as string | undefined;
-        const remoteInstallationId = this.getStoreValue('remoteInstallationId') as string | undefined;
+        this.remoteCicId = (this.getStoreValue('remoteCicId') as string | undefined) ?? null;
 
-        if (!this.chillUuid || !remoteTokens || !remoteCicId || !remoteInstallationId) {
-            await this.setUnavailable('Quatt Chill is nog niet gekoppeld. Voeg hem opnieuw toe vanuit een Quatt met Remote Control.').catch(this.error);
+        if (!this.chillUuid || !this.remoteCicId) {
+            await this.setUnavailable(this.homey.__('device.chill.notLinked')).catch(this.error);
             return;
         }
 
-        this.remoteClient = this.chillDriver.getRemoteApiClient(remoteInstallationId, {
-            tokens: remoteTokens,
-            cicId: remoteCicId,
-        });
-        this.remoteInstallationId = remoteInstallationId;
+        // Credentials are read from the CiC on every request rather than at startup, so polling
+        // starts even if the CiC is missing credentials now: once a Repair on the CiC stores
+        // them, the next poll makes this Chill available again without an app restart.
+        this.remoteClient = this.chillDriver.getRemoteApiClient(this.remoteCicId);
 
         await this.migrateCapabilities();
         await this.registerCapabilityListeners();
@@ -226,7 +242,6 @@ class QuattChillDevice extends Homey.Device {
         }
 
         const ok = await this.remoteClient.updateChillAction(this.chillUuid, action);
-        await this.persistRefreshedTokens();
         if (!ok) {
             throw new Error(errorMessage);
         }
@@ -236,15 +251,14 @@ class QuattChillDevice extends Homey.Device {
     // multiple Chill devices coalesce into one API call, while direct commands
     // (allowCached omitted) always fetch fresh data.
     private async updateChillCapabilities(options: {allowCached?: boolean} = {}) {
-        if (!this.remoteClient || !this.chillUuid || !this.remoteInstallationId) return;
+        if (!this.remoteClient || !this.chillUuid || !this.remoteCicId) return;
 
         try {
-            const chills = await this.chillDriver.getChills(this.remoteInstallationId, options);
-            await this.persistRefreshedTokens();
+            const chills = await this.chillDriver.getChills(this.remoteCicId, options);
             const currentChill = chills.find((chill) => chill.uuid === this.chillUuid);
 
             if (!currentChill) {
-                await this.setUnavailable('Quatt Chill niet gevonden via de Quatt remote API').catch(this.error);
+                await this.handleUpdateFailure(this.homey.__('device.chill.notFound'));
                 return;
             }
 
@@ -254,6 +268,10 @@ class QuattChillDevice extends Homey.Device {
                 : currentChill.coolingTargetTemperature;
 
             const normalizedStatus = String(currentChill.status || '').toUpperCase();
+            const persistentlyDisconnected = this.isPersistentlyDisconnected(normalizedStatus);
+            // A short WARNING_DISCONNECTED is noise, like for the alarm: the status flow cards
+            // only see it once it has lasted, so a one-poll hiccup triggers nothing.
+            const isDisconnectHiccup = normalizedStatus === 'WARNING_DISCONNECTED' && !persistentlyDisconnected;
 
             await this.applyTargetTemperatureRange(currentChill);
             await this.recordTemperatureHistory(currentChill.ambientTemperature);
@@ -267,18 +285,55 @@ class QuattChillDevice extends Homey.Device {
                 this.safeSetCapabilityValue('chill_fan_mode', this.normalizeFanModeForCapability(currentChill.fanMode)),
                 this.safeSetCapabilityValue('onoff', this.getChillIsOn(currentChill)),
                 this.safeSetCapabilityValue('chill_water_tank_status', this.getWaterTankStatus(normalizedStatus)),
-                this.safeSetCapabilityValue('alarm_chill_disconnected', normalizedStatus === 'WARNING_DISCONNECTED'),
+                this.safeSetCapabilityValue('alarm_chill_disconnected', persistentlyDisconnected),
                 this.safeSetCapabilityValue('measure_chill_update_state', currentChill.updateState),
             ]);
 
-            await this.triggerChillStatusChanged(currentChill.status);
+            if (!isDisconnectHiccup) {
+                await this.triggerChillStatusChanged(currentChill.status);
+            }
+            this.outage.recordSuccess();
             if (!this.getAvailable()) {
                 await this.setAvailable();
             }
         } catch (error) {
+            if (error instanceof QuattNotPairedError && Date.now() - this.initializedAt < QuattChillDevice.STARTUP_GRACE_MS) {
+                this.log('No remote credentials yet, waiting for the Quatt CiC to initialise');
+                return;
+            }
             this.log('Unable to update Chill capabilities:', error);
-            await this.setUnavailable(error instanceof Error ? error.message : String(error)).catch(this.error);
+
+            // Without credentials only a Repair on the CiC helps, so waiting is pointless: show it now.
+            if (error instanceof QuattNotPairedError) {
+                await this.setUnavailable(this.homey.__('device.chill.cicNotPaired')).catch(this.error);
+                return;
+            }
+            // Rejected credentials can also show up for a moment while a Repair is storing new
+            // ones, so they go through the outage tracker like any other failure, with the
+            // message that tells the user to run Repair once it lasts.
+            if (error instanceof QuattCredentialsRejectedError) {
+                await this.handleUpdateFailure(this.homey.__('device.chill.credentialsRejected'));
+                return;
+            }
+
+            await this.handleUpdateFailure(error instanceof Error ? error.message : String(error));
         }
+    }
+
+    /**
+     * A poll failed for a reason that may well be temporary. Keep the last known values and
+     * only mark the Chill unavailable once the failures have lasted a few minutes.
+     */
+    private async handleUpdateFailure(message: string) {
+        if (!this.outage.recordFailure()) {
+            this.log(`Quatt Chill update failed (${this.outage.failures} in a row), keeping the last known values: ${message}`);
+            return;
+        }
+
+        if (this.getAvailable()) {
+            this.log(`Quatt Chill updates keep failing (${this.outage.failures} in a row), marking unavailable`);
+        }
+        await this.setUnavailable(message).catch(this.error);
     }
 
     private async applyTargetTemperatureRange(chill: QuattChill): Promise<void> {
@@ -333,18 +388,24 @@ class QuattChillDevice extends Homey.Device {
         return {timestamp, temperature};
     }
 
-    private async persistRefreshedTokens() {
-        const tokens = this.remoteClient?.getTokens();
-        if (tokens) {
-            await this.setStoreValue('remoteTokens', tokens).catch(this.error);
-        }
-    }
-
     private getChillIsOn(chill: QuattChill): boolean {
         if (typeof chill?.isOn === 'boolean') return chill.isOn;
         return Boolean(chill?.isOn?.value);
     }
 
+
+    private isPersistentlyDisconnected(status: string): boolean {
+        if (status !== 'WARNING_DISCONNECTED') {
+            this.disconnected.recordSuccess();
+            return false;
+        }
+
+        const persistent = this.disconnected.recordFailure();
+        if (!persistent) {
+            this.log(`Quatt reports the Chill as disconnected (${this.disconnected.failures} poll(s) in a row), waiting before raising the alarm`);
+        }
+        return persistent;
+    }
 
     private getWaterTankStatus(status: string): string {
         if (status === 'WARNING_TANK_FULL') return 'FULL';

@@ -1,7 +1,7 @@
 import Homey from 'homey';
 import PairSession from "homey/lib/PairSession";
 import {QuattLocator} from "../../lib/quatt/locator";
-import {QuattRemoteApiClient, QuattTokens} from "../../lib/quatt";
+import {QuattCredentialsProvider, QuattRemoteApiClient, QuattTokens} from "../../lib/quatt";
 
 class QuattHeatpumpDriver extends Homey.Driver {
     private type: string = '';
@@ -134,10 +134,24 @@ class QuattHeatpumpDriver extends Homey.Driver {
 
                 this.homey.app.log(`[Driver] ${this.id} - Repair: Successfully authenticated and paired with remote API`);
 
-                // Store the remote data in device
-                await device.setStoreValue('remoteTokens', result.tokens);
-                await device.setStoreValue('remoteInstallationId', result.installationId);
+                // Only one CiC device may hold the credentials of a CiC: the credential manager
+                // finds that device by remoteCicId. An older device for the same CiC, paired
+                // before and never removed, gives up its reference, so this Repair can't write
+                // into it and deleting it later doesn't take the Chills' credentials along.
+                await this.releaseCicFromOtherDevices(device, cicId);
+
+                // Keep the CiC reference first: the credential manager finds the CiC device by it.
                 await device.setStoreValue('remoteCicId', cicId);
+
+                // The credentials go into this CiC's store, which the CiC and every Chill of the
+                // installation read through the app's credential manager. That is what makes
+                // "Repair" heal the Chill devices too instead of only the CiC.
+                const app = this.homey.app as unknown as QuattCredentialsProvider;
+                await app.credentials.saveCredentials({
+                    cicId,
+                    installationId: result.installationId,
+                    tokens: result.tokens,
+                });
 
                 // Update settings to show remote control is configured
                 await device.setSettings({
@@ -145,7 +159,7 @@ class QuattHeatpumpDriver extends Homey.Driver {
                 });
 
                 // Initialize the remote client on the device immediately
-                device.remoteClient = remoteClient;
+                device.remoteClient = new QuattRemoteApiClient(this.homey.app.manifest.version, app.credentials.sourceFor(cicId));
 
                 this.homey.app.log(`[Driver] ${this.id} - Repair: Remote data stored and remote client initialized`);
 
@@ -155,6 +169,22 @@ class QuattHeatpumpDriver extends Homey.Driver {
                 throw new Error(error.message || 'Remote pairing failed');
             }
         });
+    }
+
+    private async releaseCicFromOtherDevices(repairedDevice: Homey.Device, cicId: string) {
+        const others = this.getDevices().filter((candidate) =>
+            candidate !== repairedDevice && candidate.getStoreValue('remoteCicId') === cicId);
+
+        for (const other of others) {
+            this.homey.app.log(`[Driver] ${this.id} - Repair: Removing the remote credentials of CiC ${cicId} from older device ${other.getName()}`);
+            await other.unsetStoreValue('remoteCicId');
+            await other.unsetStoreValue('remoteTokens');
+            await other.unsetStoreValue('remoteInstallationId');
+            (other as any).remoteClient = null;
+            await other.setSettings({
+                remoteControlStatus: '✗ Not configured - Use "Repair Device" to enable'
+            }).catch(this.error);
+        }
     }
 
     async fetchQuattDevicesViaAutodiscovery() {
