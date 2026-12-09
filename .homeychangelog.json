@@ -82,5 +82,8 @@
   },
   "1.10.1": {
     "en": "Widget previews redrawn as simple shapes to meet the Homey App Store guidelines"
+  },
+  "1.11.0": {
+    "en": "Added Quatt All-Electric support (HeatBattery and HeatCharger). Fixed remote connection problems: the CiC and Chill now share one set of credentials, so a Repair on the CiC also restores the Chills. Short Quatt cloud hiccups no longer make devices unavailable."
   }
 }
