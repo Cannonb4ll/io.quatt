@@ -268,6 +268,10 @@ class QuattChillDevice extends Homey.Device {
                 : currentChill.coolingTargetTemperature;
 
             const normalizedStatus = String(currentChill.status || '').toUpperCase();
+            const persistentlyDisconnected = this.isPersistentlyDisconnected(normalizedStatus);
+            // A short WARNING_DISCONNECTED is noise, like for the alarm: the status flow cards
+            // only see it once it has lasted, so a one-poll hiccup triggers nothing.
+            const isDisconnectHiccup = normalizedStatus === 'WARNING_DISCONNECTED' && !persistentlyDisconnected;
 
             await this.applyTargetTemperatureRange(currentChill);
             await this.recordTemperatureHistory(currentChill.ambientTemperature);
@@ -281,11 +285,13 @@ class QuattChillDevice extends Homey.Device {
                 this.safeSetCapabilityValue('chill_fan_mode', this.normalizeFanModeForCapability(currentChill.fanMode)),
                 this.safeSetCapabilityValue('onoff', this.getChillIsOn(currentChill)),
                 this.safeSetCapabilityValue('chill_water_tank_status', this.getWaterTankStatus(normalizedStatus)),
-                this.safeSetCapabilityValue('alarm_chill_disconnected', this.isPersistentlyDisconnected(normalizedStatus)),
+                this.safeSetCapabilityValue('alarm_chill_disconnected', persistentlyDisconnected),
                 this.safeSetCapabilityValue('measure_chill_update_state', currentChill.updateState),
             ]);
 
-            await this.triggerChillStatusChanged(currentChill.status);
+            if (!isDisconnectHiccup) {
+                await this.triggerChillStatusChanged(currentChill.status);
+            }
             this.outage.recordSuccess();
             if (!this.getAvailable()) {
                 await this.setAvailable();
@@ -297,13 +303,16 @@ class QuattChillDevice extends Homey.Device {
             }
             this.log('Unable to update Chill capabilities:', error);
 
-            // These need the user to run Repair on the CiC, so waiting won't help: show them now.
+            // Without credentials only a Repair on the CiC helps, so waiting is pointless: show it now.
             if (error instanceof QuattNotPairedError) {
                 await this.setUnavailable(this.homey.__('device.chill.cicNotPaired')).catch(this.error);
                 return;
             }
+            // Rejected credentials can also show up for a moment while a Repair is storing new
+            // ones, so they go through the outage tracker like any other failure, with the
+            // message that tells the user to run Repair once it lasts.
             if (error instanceof QuattCredentialsRejectedError) {
-                await this.setUnavailable(this.homey.__('device.chill.credentialsRejected')).catch(this.error);
+                await this.handleUpdateFailure(this.homey.__('device.chill.credentialsRejected'));
                 return;
             }
 
