@@ -48,6 +48,11 @@ class QuattChillDevice extends Homey.Device {
     // Chill only becomes unavailable once polls keep failing for a few minutes.
     private readonly outage = new OutageTracker();
 
+    // Quatt's cloud briefly reports WARNING_DISCONNECTED now and then while the Chill is fine
+    // (it shows as connected in the Quatt app). Only raise the connection alarm once that status
+    // has lasted a few minutes; clear it as soon as the Chill reports anything else.
+    private readonly disconnected = new OutageTracker(2, 3 * 60 * 1000);
+
     private get chillDriver(): ChillDriver {
         return this.driver as unknown as ChillDriver;
     }
@@ -276,7 +281,7 @@ class QuattChillDevice extends Homey.Device {
                 this.safeSetCapabilityValue('chill_fan_mode', this.normalizeFanModeForCapability(currentChill.fanMode)),
                 this.safeSetCapabilityValue('onoff', this.getChillIsOn(currentChill)),
                 this.safeSetCapabilityValue('chill_water_tank_status', this.getWaterTankStatus(normalizedStatus)),
-                this.safeSetCapabilityValue('alarm_chill_disconnected', normalizedStatus === 'WARNING_DISCONNECTED'),
+                this.safeSetCapabilityValue('alarm_chill_disconnected', this.isPersistentlyDisconnected(normalizedStatus)),
                 this.safeSetCapabilityValue('measure_chill_update_state', currentChill.updateState),
             ]);
 
@@ -379,6 +384,19 @@ class QuattChillDevice extends Homey.Device {
         return Boolean(chill?.isOn?.value);
     }
 
+
+    private isPersistentlyDisconnected(status: string): boolean {
+        if (status !== 'WARNING_DISCONNECTED') {
+            this.disconnected.recordSuccess();
+            return false;
+        }
+
+        const persistent = this.disconnected.recordFailure();
+        if (!persistent) {
+            this.log(`Quatt reports the Chill as disconnected (${this.disconnected.failures} poll(s) in a row), waiting before raising the alarm`);
+        }
+        return persistent;
+    }
 
     private getWaterTankStatus(status: string): string {
         if (status === 'WARNING_TANK_FULL') return 'FULL';
