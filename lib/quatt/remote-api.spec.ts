@@ -181,6 +181,34 @@ describe('QuattRemoteApiClient', () => {
       expect(mockGet).toHaveBeenCalledTimes(4);
     });
 
+    it('reports a refresh token the token endpoint turns down as rejected credentials', async () => {
+      pair('CIC-1', validTokens());
+      const client = clientFor('CIC-1');
+
+      mockGet.mockRejectedValue(httpError(401));
+      mockCreate.mockRejectedValue(httpError(400));
+
+      await expect(client.getChills()).rejects.toBeInstanceOf(QuattCredentialsRejectedError);
+      // The next polls fall inside the backoff, so the token endpoint isn't called again.
+      await expect(client.getChills()).rejects.toBeInstanceOf(QuattCredentialsRejectedError);
+      await expect(client.getChills()).rejects.toBeInstanceOf(QuattCredentialsRejectedError);
+
+      expect(mockCreate).toHaveBeenCalledTimes(1);
+    });
+
+    it('backs off the refresh of an expired token that the token endpoint turns down', async () => {
+      pair('CIC-1', expiredTokens());
+      const client = clientFor('CIC-1');
+
+      mockCreate.mockRejectedValue(httpError(400));
+
+      await expect(client.getChills()).rejects.toBeInstanceOf(QuattCredentialsRejectedError);
+      await expect(client.getChills()).rejects.toBeInstanceOf(QuattCredentialsRejectedError);
+
+      expect(mockCreate).toHaveBeenCalledTimes(1);
+      expect(mockGet).not.toHaveBeenCalled();
+    });
+
     it('does not refresh on a 403, which can be a forbidden action', async () => {
       pair('CIC-1', validTokens());
 

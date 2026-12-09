@@ -1,4 +1,4 @@
-import {QuattApiError, QuattNotPairedError} from './errors';
+import {QuattApiError, QuattCredentialsRejectedError, QuattNotPairedError} from './errors';
 import {QuattTokens} from './remote-api';
 
 export interface QuattCredentials {
@@ -98,10 +98,18 @@ export class QuattCredentialManager {
         this.logger(`[QuattCredentials] Stored credentials for CiC ${credentials.cicId}`);
     }
 
+    /**
+     * Refresh the tokens of a CiC. While refreshes are paused after a rejection (see
+     * reportUnauthorized), this fails with QuattCredentialsRejectedError without calling the
+     * token endpoint, whether the refresh was asked for after a 401 or because the token expired.
+     */
     refresh(cicId: string, rejectedIdToken?: string): Promise<QuattCredentials> {
         const running = this.inflightRefreshes.get(cicId);
         if (running) {
             return running;
+        }
+        if (this.isUnauthorizedBackoffActive(cicId)) {
+            return Promise.reject(new QuattCredentialsRejectedError());
         }
 
         const refresh = this.doRefresh(cicId, rejectedIdToken).finally(() => {
@@ -125,7 +133,27 @@ export class QuattCredentialManager {
             return current;
         }
 
-        const tokens = await this.withTimeout(this.refresher(current.tokens));
+        let tokens: QuattTokens;
+        try {
+            tokens = await this.withTimeout(this.refresher(current.tokens));
+        } catch (error) {
+            if (!QuattCredentialManager.isRejectedRefresh(error)) {
+                throw error;
+            }
+
+            // A Repair during this refresh replaced the refresh token that was just turned down.
+            const latest = await this.getCredentials(cicId);
+            if (latest && latest.tokens.refreshToken !== current.tokens.refreshToken) {
+                return latest;
+            }
+
+            // The token endpoint turned the refresh token down, for example with a 400
+            // INVALID_REFRESH_TOKEN once the anonymous user is gone. Trying again on the next
+            // poll won't help, so this pauses refreshes like a request rejected after a refresh.
+            // It runs once per refresh, also when several devices wait for it.
+            this.reportUnauthorized(cicId);
+            throw new QuattCredentialsRejectedError();
+        }
 
         // A Repair doesn't wait for a refresh. If one stored a new identity while ours was in
         // flight, the new identity wins: writing our result would undo the Repair. And if the
@@ -163,6 +191,16 @@ export class QuattCredentialManager {
         }
     }
 
+    /**
+     * typed-rest-client rejects a response over 299 with an Error carrying a statusCode. The
+     * token endpoint answers 400 for a refresh token that is invalid, expired or belongs to a
+     * deleted or disabled user, and 401/403 when it refuses the request outright.
+     */
+    private static isRejectedRefresh(error: unknown): boolean {
+        const statusCode = (error as { statusCode?: number } | null)?.statusCode;
+        return statusCode === 400 || statusCode === 401 || statusCode === 403;
+    }
+
     isUnauthorizedBackoffActive(cicId: string): boolean {
         const state = this.authFailures.get(cicId);
         return state !== undefined && this.now() < state.until;
@@ -173,9 +211,11 @@ export class QuattCredentialManager {
     }
 
     /**
-     * Called when a request is still rejected after a refresh, which means the identity
-     * itself is no longer valid (for example, unpaired server-side). Refreshing again won't
-     * help, so 401-driven refreshes pause for 1 minute, doubling up to 1 hour.
+     * Called when a request is still rejected after a refresh, or when the token endpoint
+     * turns the refresh token down. Either way the identity itself is no longer valid (for
+     * example, unpaired server-side) and refreshing again won't help, so refreshes pause for
+     * 1 minute, doubling up to 1 hour, until a request succeeds or a Repair stores new
+     * credentials.
      */
     reportUnauthorized(cicId: string): void {
         const count = (this.authFailures.get(cicId)?.count ?? 0) + 1;
@@ -184,7 +224,7 @@ export class QuattCredentialManager {
             QuattCredentialManager.UNAUTHORIZED_BACKOFF_MAX_MS,
         );
         this.authFailures.set(cicId, {count, until: this.now() + delay});
-        this.logger(`[QuattCredentials] CiC ${cicId} is still unauthorized after a refresh, pausing refreshes for ${delay / 1000}s. Run Repair on the CiC if this persists.`);
+        this.logger(`[QuattCredentials] CiC ${cicId} was rejected, pausing token refreshes for ${delay / 1000}s. Run Repair on the CiC if this persists.`);
     }
 
     sourceFor(cicId: string): QuattCredentialSource {

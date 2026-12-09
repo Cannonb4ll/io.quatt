@@ -220,8 +220,9 @@ export class QuattRemoteApiClient {
      *
      * The retry matters because expiry is only tracked locally: after a re-pair the previous
      * identity is gone server-side while the stored expiresAt still looks valid. A 401 that
-     * survives the refresh means the identity itself is gone, so further 401-driven refreshes
-     * back off instead of running on every poll.
+     * survives the refresh means the identity itself is gone, and so does a refresh token the
+     * token endpoint turns down. In both cases further refreshes back off instead of running on
+     * every poll, and requests fail with QuattCredentialsRejectedError.
      *
      * The request receives the credentials it should use, so the installation id and the
      * token always come from the same record, also after a Repair.

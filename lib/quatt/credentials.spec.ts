@@ -1,5 +1,5 @@
 import {QuattCredentialManager, QuattCredentials, QuattCredentialsBackend} from './credentials';
-import {QuattApiError, QuattNotPairedError} from './errors';
+import {QuattApiError, QuattCredentialsRejectedError, QuattNotPairedError} from './errors';
 import {QuattTokens} from './remote-api';
 
 class FakeBackend implements QuattCredentialsBackend {
@@ -20,6 +20,9 @@ class FakeBackend implements QuattCredentialsBackend {
   }
 
 }
+
+/** Mimics typed-rest-client, which rejects with an Error carrying a statusCode. */
+const httpError = (statusCode: number): Error => Object.assign(new Error(`Failed request: (${statusCode})`), {statusCode});
 
 const tokens = (idToken: string, expiresAt: number): QuattTokens => ({idToken, refreshToken: `${idToken}-refresh`, expiresAt});
 
@@ -156,6 +159,57 @@ describe('QuattCredentialManager', () => {
       manager.reportUnauthorized('CIC-1');
       manager.reportAuthorized('CIC-1');
 
+      expect(manager.isUnauthorizedBackoffActive('CIC-1')).toBe(false);
+    });
+
+    it('starts when the token endpoint turns the refresh token down', async () => {
+      pair('old', now - 1);
+      refresher.mockRejectedValueOnce(httpError(400));
+
+      await expect(manager.refresh('CIC-1')).rejects.toBeInstanceOf(QuattCredentialsRejectedError);
+      expect(manager.isUnauthorizedBackoffActive('CIC-1')).toBe(true);
+    });
+
+    it('counts a turned down refresh once, also with several devices waiting for it', async () => {
+      pair('old', now - 1);
+      refresher.mockRejectedValueOnce(httpError(400));
+
+      const results = await Promise.allSettled([manager.refresh('CIC-1'), manager.refresh('CIC-1'), manager.refresh('CIC-1')]);
+
+      expect(results.every((result) => result.status === 'rejected')).toBe(true);
+      now += 60_000;
+      expect(manager.isUnauthorizedBackoffActive('CIC-1')).toBe(false);
+    });
+
+    it('does not call the token endpoint again during the backoff, also not for an expired token', async () => {
+      pair('old', now - 1);
+      refresher.mockRejectedValueOnce(httpError(400));
+      await expect(manager.refresh('CIC-1')).rejects.toBeInstanceOf(QuattCredentialsRejectedError);
+
+      await expect(manager.refresh('CIC-1')).rejects.toBeInstanceOf(QuattCredentialsRejectedError);
+      await expect(manager.refresh('CIC-1', 'old')).rejects.toBeInstanceOf(QuattCredentialsRejectedError);
+      expect(refresher).toHaveBeenCalledTimes(1);
+
+      now += 60_000;
+      await expect(manager.refresh('CIC-1')).resolves.toMatchObject({tokens: {idToken: 'fresh'}});
+    });
+
+    it('does not start for a failed refresh that is not a rejection', async () => {
+      pair('old', now - 1);
+      refresher.mockRejectedValueOnce(httpError(503));
+
+      await expect(manager.refresh('CIC-1')).rejects.toThrow('503');
+      expect(manager.isUnauthorizedBackoffActive('CIC-1')).toBe(false);
+    });
+
+    it('does not start when a Repair replaced the refresh token that was turned down', async () => {
+      pair('old', now - 1);
+      refresher.mockImplementationOnce(async () => {
+        backend.records.set('CIC-1', {cicId: 'CIC-1', installationId: 'inst-2', tokens: tokens('repaired', now + 3_600_000)});
+        throw httpError(400);
+      });
+
+      await expect(manager.refresh('CIC-1')).resolves.toMatchObject({installationId: 'inst-2', tokens: {idToken: 'repaired'}});
       expect(manager.isUnauthorizedBackoffActive('CIC-1')).toBe(false);
     });
 
