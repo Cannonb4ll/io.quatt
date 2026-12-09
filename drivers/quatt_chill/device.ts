@@ -1,6 +1,7 @@
 import Homey from 'homey';
 import {QuattChill, QuattRemoteApiClient} from '../../lib/quatt';
 import {QuattCredentialsRejectedError, QuattNotPairedError} from '../../lib/quatt/errors';
+import {OutageTracker} from '../../lib/quatt/outage-tracker';
 
 interface QuattChillDeviceSettings {
     updateInterval: number;
@@ -42,6 +43,10 @@ class QuattChillDevice extends Homey.Device {
 
     private remoteClient: QuattRemoteApiClient | null = null;
     private remoteCicId: string | null = null;
+
+    // A single failed call to the Quatt cloud is common and clears on the next poll, so the
+    // Chill only becomes unavailable once polls keep failing for a few minutes.
+    private readonly outage = new OutageTracker();
 
     private get chillDriver(): ChillDriver {
         return this.driver as unknown as ChillDriver;
@@ -248,7 +253,7 @@ class QuattChillDevice extends Homey.Device {
             const currentChill = chills.find((chill) => chill.uuid === this.chillUuid);
 
             if (!currentChill) {
-                await this.setUnavailable('Quatt Chill niet gevonden via de Quatt remote API').catch(this.error);
+                await this.handleUpdateFailure(this.homey.__('device.chill.notFound'));
                 return;
             }
 
@@ -276,6 +281,7 @@ class QuattChillDevice extends Homey.Device {
             ]);
 
             await this.triggerChillStatusChanged(currentChill.status);
+            this.outage.recordSuccess();
             if (!this.getAvailable()) {
                 await this.setAvailable();
             }
@@ -285,13 +291,35 @@ class QuattChillDevice extends Homey.Device {
                 return;
             }
             this.log('Unable to update Chill capabilities:', error);
-            const message = error instanceof QuattNotPairedError
-                ? this.homey.__('device.chill.cicNotPaired')
-                : error instanceof QuattCredentialsRejectedError
-                    ? this.homey.__('device.chill.credentialsRejected')
-                    : error instanceof Error ? error.message : String(error);
-            await this.setUnavailable(message).catch(this.error);
+
+            // These need the user to run Repair on the CiC, so waiting won't help: show them now.
+            if (error instanceof QuattNotPairedError) {
+                await this.setUnavailable(this.homey.__('device.chill.cicNotPaired')).catch(this.error);
+                return;
+            }
+            if (error instanceof QuattCredentialsRejectedError) {
+                await this.setUnavailable(this.homey.__('device.chill.credentialsRejected')).catch(this.error);
+                return;
+            }
+
+            await this.handleUpdateFailure(error instanceof Error ? error.message : String(error));
         }
+    }
+
+    /**
+     * A poll failed for a reason that may well be temporary. Keep the last known values and
+     * only mark the Chill unavailable once the failures have lasted a few minutes.
+     */
+    private async handleUpdateFailure(message: string) {
+        if (!this.outage.recordFailure()) {
+            this.log(`Quatt Chill update failed (${this.outage.failures} in a row), keeping the last known values: ${message}`);
+            return;
+        }
+
+        if (this.getAvailable()) {
+            this.log(`Quatt Chill updates keep failing (${this.outage.failures} in a row), marking unavailable`);
+        }
+        await this.setUnavailable(message).catch(this.error);
     }
 
     private async applyTargetTemperatureRange(chill: QuattChill): Promise<void> {

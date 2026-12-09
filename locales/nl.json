@@ -33,7 +33,8 @@
     "chill": {
       "notLinked": "Quatt Chill is nog niet gekoppeld. Voeg hem opnieuw toe vanuit een Quatt met Remote Control.",
       "cicNotPaired": "De Quatt CiC van deze Chill heeft geen Remote Control-toegang. Start 'Repareren' op het Quatt CiC-apparaat.",
-      "credentialsRejected": "Quatt accepteert de Remote Control-toegang van de CiC van deze Chill niet meer. Start 'Repareren' op het Quatt CiC-apparaat."
+      "credentialsRejected": "Quatt accepteert de Remote Control-toegang van de CiC van deze Chill niet meer. Start 'Repareren' op het Quatt CiC-apparaat.",
+      "notFound": "De Quatt remote API toont deze Quatt Chill niet meer."
     }
   }
 }

@@ -107,7 +107,9 @@ export class QuattRemoteApiClient {
      */
     constructor(appVersion: string, credentials?: QuattCredentialSource) {
         this.appVersion = appVersion;
-        this.client = new RestClient(`Homey Quatt App/${this.appVersion}`);
+        // Give up on a request after 30 seconds instead of typed-rest-client's 3 minute default,
+        // so a hanging call to the Quatt cloud fails the poll instead of holding it up.
+        this.client = new RestClient(`Homey Quatt App/${this.appVersion}`, undefined, undefined, {socketTimeout: 30_000});
         this.credentials = credentials ?? null;
     }
 
