@@ -1,0 +1,21 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "Boost",
+    "nl": "Boost"
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": null,
+  "icon": "assets/icons/boost.svg",
+  "insights": true,
+  "insightsTitleTrue": {
+    "en": "Boost started",
+    "nl": "Boost gestart"
+  },
+  "insightsTitleFalse": {
+    "en": "Boost stopped",
+    "nl": "Boost gestopt"
+  },
+  "description": "Derived from the All-Electric mode. Hidden on the device (the mode tile says the same), kept for Flow and Insights."
+}

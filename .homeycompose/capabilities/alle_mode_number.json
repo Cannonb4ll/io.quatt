@@ -1,0 +1,14 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Mode (number)",
+    "nl": "Toestand (nummer)"
+  },
+  "description": "qcAllE.allESupervisoryControlMode as a number, for the graph in Insights. Hidden on the device. The id has no measure_ prefix on purpose: Homey adds \"becomes greater/less than\" Flow cards to every number capability whose id starts with measure_ or meter_, and those make no sense for a mode number.",
+  "getable": true,
+  "setable": false,
+  "uiComponent": null,
+  "icon": "assets/icons/alle-mode.svg",
+  "decimals": 0,
+  "insights": true
+}

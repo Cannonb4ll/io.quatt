@@ -1,0 +1,28 @@
+{
+  "title": {
+    "en": "Heating pressure is higher/lower than",
+    "nl": "Druk cv-water is hoger/lager dan"
+  },
+  "titleFormatted": {
+    "en": "Heating pressure is !{{higher|not higher}} than [[pressure]] bar",
+    "nl": "Druk cv-water is !{{hoger|niet hoger}} dan [[pressure]] bar"
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=quatt_heatcharger"
+    },
+    {
+      "name": "pressure",
+      "type": "number",
+      "title": {
+        "en": "Pressure (bar)",
+        "nl": "Druk (bar)"
+      },
+      "min": 0,
+      "max": 4,
+      "step": 0.1
+    }
+  ]
+}

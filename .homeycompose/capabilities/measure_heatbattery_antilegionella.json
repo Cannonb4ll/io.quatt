@@ -1,0 +1,21 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "Anti-legionella",
+    "nl": "Anti-legionella"
+  },
+  "description": "qcAllE.isAntilegionellaActive",
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "icon": "assets/icons/heatbattery-antilegionella.svg",
+  "insights": true,
+  "insightsTitleTrue": {
+    "en": "Anti-legionella started",
+    "nl": "Anti-legionella gestart"
+  },
+  "insightsTitleFalse": {
+    "en": "Anti-legionella stopped",
+    "nl": "Anti-legionella gestopt"
+  }
+}

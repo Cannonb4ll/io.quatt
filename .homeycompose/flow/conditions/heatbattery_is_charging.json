@@ -1,0 +1,17 @@
+{
+  "title": {
+    "en": "HeatBattery is charging",
+    "nl": "HeatBattery laadt"
+  },
+  "titleFormatted": {
+    "en": "HeatBattery !{{is|is not}} charging",
+    "nl": "HeatBattery !{{laadt|laadt niet}}"
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=quatt_heatbattery"
+    }
+  ]
+}

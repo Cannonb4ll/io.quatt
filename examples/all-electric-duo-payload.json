@@ -1,0 +1,73 @@
+{
+  "boiler": null,
+  "chill": null,
+  "externalMeters": null,
+  "flowMeter": {
+    "waterSupplyTemperature": 31.93
+  },
+  "hb": {
+    "bottomTemperature": 43.81,
+    "middleTemperature": 53.94,
+    "showerMinutes": 44,
+    "topTemperature": 53.7
+  },
+  "hc": {
+    "chHeatExchangerInletTemperature": 35.44,
+    "distributionSystemSupplyTemperature": 33.6,
+    "electricalPower": 617.98,
+    "heatingSystemPressure": 2.1
+  },
+  "hp1": {
+    "getMainWorkingMode": 2,
+    "limitedByCop": false,
+    "modbusSlaveId": 1,
+    "power": 2175.7,
+    "powerInput": 397.09,
+    "silentModeStatus": true,
+    "temperatureOutside": 9.74,
+    "temperatureWaterIn": 33.04,
+    "temperatureWaterOut": 35.39
+  },
+  "hp2": {
+    "getMainWorkingMode": 0,
+    "limitedByCop": false,
+    "modbusSlaveId": 2,
+    "power": 0,
+    "powerInput": 37.93,
+    "silentModeStatus": true,
+    "temperatureOutside": 9.74,
+    "temperatureWaterIn": 35.53,
+    "temperatureWaterOut": 35.39
+  },
+  "qc": {
+    "electricityPriceUsed": 0.23,
+    "flowRateFiltered": 799.38,
+    "gasPriceUsed": 1.77,
+    "stickyPumpProtectionEnabled": false,
+    "supervisoryControlMode": 2
+  },
+  "qcAllE": {
+    "allESupervisoryControlMode": 14,
+    "isAntilegionellaActive": false
+  },
+  "qcChill": null,
+  "system": {
+    "chMaxWaterTemperature": 45,
+    "electricityTariffType": 2,
+    "gasTariffType": 2,
+    "hostName": "CIC-00000000-0000-0000-0000-000000000000"
+  },
+  "thermostat": {
+    "otFtChEnabled": true,
+    "otFtControlSetpoint": 38,
+    "otFtCoolingEnabled": false,
+    "otFtDhwEnabled": false,
+    "otFtRoomSetpoint": 21,
+    "otFtRoomTemperature": 20.94
+  },
+  "thread": null,
+  "time": {
+    "ts": 1794963779943,
+    "tsHuman": "2026-11-18T01:02:59Z"
+  }
+}

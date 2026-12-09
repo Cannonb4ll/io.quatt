@@ -1,0 +1,21 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "Element",
+    "nl": "Element"
+  },
+  "description": "Derived from the All-Electric mode: the backup element for hot water in the HeatBattery is expected to be on (modes 3, 4 and 5). Hidden on the device (the power tile says the same), kept for Flow and Insights.",
+  "getable": true,
+  "setable": false,
+  "uiComponent": null,
+  "icon": "assets/icons/element.svg",
+  "insights": true,
+  "insightsTitleTrue": {
+    "en": "Element on",
+    "nl": "Element aan"
+  },
+  "insightsTitleFalse": {
+    "en": "Element off",
+    "nl": "Element uit"
+  }
+}

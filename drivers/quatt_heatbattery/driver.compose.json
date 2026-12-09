@@ -1,0 +1,178 @@
+{
+  "name": {
+    "en": "Quatt HeatBattery",
+    "nl": "Quatt HeatBattery"
+  },
+  "class": "waterheater",
+  "capabilities": [
+    "measure_heatbattery_shower_minutes",
+    "measure_alle_mode",
+    "measure_heatbattery_temperature_top",
+    "measure_power",
+    "measure_heatbattery_temperature_middle",
+    "meter_power",
+    "measure_heatbattery_temperature_bottom",
+    "measure_heatbattery_antilegionella",
+    "alle_mode_number",
+    "measure_heatbattery_charging",
+    "measure_heatbattery_discharging",
+    "measure_heatbattery_boost",
+    "measure_heatbattery_element"
+  ],
+  "capabilitiesOptions": {
+    "measure_power": {
+      "title": {
+        "en": "Element power",
+        "nl": "Vermogen element"
+      },
+      "approximated": true,
+      "decimals": 0
+    },
+    "meter_power": {
+      "title": {
+        "en": "Element total",
+        "nl": "Totaal element"
+      },
+      "decimals": 2
+    }
+  },
+  "platforms": [
+    "local"
+  ],
+  "connectivity": [
+    "lan"
+  ],
+  "images": {
+    "small": "{{driverAssetsPath}}/images/small.png",
+    "large": "{{driverAssetsPath}}/images/large.png",
+    "xlarge": "{{driverAssetsPath}}/images/xlarge.png"
+  },
+  "settings": [
+    {
+      "id": "heatBatterySize",
+      "type": "dropdown",
+      "label": {
+        "en": "HeatBattery size",
+        "nl": "Formaat HeatBattery"
+      },
+      "hint": {
+        "en": "The CiC does not report the size. It is used to estimate how much the heat stored in the HeatBattery rises during a charge, in the flow card 'Charge of the HeatBattery finished' of the Quatt HeatCharger. Not set: no heat estimate.",
+        "nl": "De CiC meldt het formaat niet. Het wordt gebruikt om te schatten hoeveel de warmte in de HeatBattery tijdens een laadbeurt toeneemt, in de flowkaart 'Laadbeurt van de HeatBattery afgerond' van de Quatt HeatCharger. Niet ingesteld: geen warmteschatting."
+      },
+      "value": "unknown",
+      "values": [
+        {
+          "id": "unknown",
+          "label": {
+            "en": "Not set",
+            "nl": "Niet ingesteld"
+          }
+        },
+        {
+          "id": "m",
+          "label": {
+            "en": "M (147 liters)",
+            "nl": "M (147 liter)"
+          }
+        },
+        {
+          "id": "l",
+          "label": {
+            "en": "L (187 liters)",
+            "nl": "L (187 liter)"
+          }
+        },
+        {
+          "id": "xl",
+          "label": {
+            "en": "XL (282 liters)",
+            "nl": "XL (282 liter)"
+          }
+        }
+      ]
+    },
+    {
+      "id": "elementPower",
+      "type": "number",
+      "label": {
+        "en": "Power of the element",
+        "nl": "Vermogen van het element"
+      },
+      "hint": {
+        "en": "The CiC does not report the backup element for hot water. The app counts this power for as long as the mode uses that element (Charge - boost, Charge - backup, Charge - normal backup), and 0 W otherwise. So the power and the energy of the HeatBattery are a calculation, not a measurement. Measure your own element with a P1 meter and adjust this value if needed.",
+        "nl": "De CiC meldt het element voor warm water niet. De app rekent met dit vermogen zolang de toestand dat element gebruikt (Laden - boost, Laden - element, Laden - normaal met element), en anders met 0 W. Het vermogen en de energie van de HeatBattery zijn dus een berekening, geen meting. Meet je eigen element met een P1-meter en pas deze waarde zo nodig aan."
+      },
+      "value": 1950,
+      "min": 0,
+      "max": 6000,
+      "units": {
+        "en": "watt",
+        "nl": "watt"
+      }
+    },
+    {
+      "id": "ipAddress",
+      "type": "text",
+      "label": {
+        "en": "Quatt CiC IP address (override)",
+        "nl": "Quatt CiC IP-adres (override)"
+      },
+      "hint": {
+        "en": "Leave empty to use the address found while pairing. When the CiC moves to another address, it is searched for automatically.",
+        "nl": "Laat leeg om het adres van het koppelen te gebruiken. Verhuist de CiC naar een ander adres, dan wordt hij automatisch gezocht."
+      },
+      "value": "",
+      "placeholder": {
+        "en": "e.g. 192.168.1.123",
+        "nl": "bv 192.168.1.123"
+      }
+    },
+    {
+      "id": "updateInterval",
+      "type": "number",
+      "label": {
+        "en": "Data update interval",
+        "nl": "Data update interval"
+      },
+      "hint": {
+        "en": "How often to read the Quatt CiC. Minimum 2, maximum 60 seconds.",
+        "nl": "Hoe vaak de Quatt CiC wordt uitgelezen. Minimaal 2, maximaal 60 seconden."
+      },
+      "value": 10,
+      "min": 2,
+      "max": 60,
+      "units": {
+        "en": "seconds",
+        "nl": "seconden"
+      }
+    }
+  ],
+  "pair": [
+    {
+      "id": "list_devices",
+      "template": "list_devices",
+      "navigation": {
+        "next": "add_devices"
+      }
+    },
+    {
+      "id": "manual_pair",
+      "$template": "manual_pair"
+    },
+    {
+      "id": "error",
+      "$template": "error",
+      "navigation": {
+        "prev": "manual_pair"
+      }
+    },
+    {
+      "id": "add_devices",
+      "template": "add_devices"
+    },
+    {
+      "id": "done",
+      "template": "done"
+    }
+  ]
+}

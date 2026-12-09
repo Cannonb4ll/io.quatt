@@ -1,0 +1,36 @@
+{
+  "title": {
+    "en": "Element on for a number of minutes",
+    "nl": "Element een aantal minuten aan"
+  },
+  "titleFormatted": {
+    "en": "Element has been on for [[minutes]] minutes",
+    "nl": "Element staat al [[minutes]] minuten aan"
+  },
+  "hint": {
+    "en": "Starts once when the element for hot water has been on without interruption for the chosen number of minutes.",
+    "nl": "Start één keer wanneer het element voor warm water het gekozen aantal minuten onafgebroken aan staat."
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=quatt_heatbattery"
+    },
+    {
+      "name": "minutes",
+      "type": "number",
+      "title": {
+        "en": "Minutes",
+        "nl": "Minuten"
+      },
+      "min": 1,
+      "max": 240,
+      "step": 1,
+      "placeholder": {
+        "en": "10",
+        "nl": "10"
+      }
+    }
+  ]
+}

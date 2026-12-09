@@ -1,0 +1,19 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Bottom",
+    "nl": "Onder"
+  },
+  "description": "hb.bottomTemperature: the temperature at the bottom of the HeatBattery (degrees Celsius).",
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "icon": "assets/icons/heatbattery-bottom.svg",
+  "units": {
+    "en": "°C",
+    "nl": "°C"
+  },
+  "decimals": 1,
+  "step": 0.01,
+  "insights": true
+}

@@ -1,0 +1,19 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Middle",
+    "nl": "Midden"
+  },
+  "description": "hb.middleTemperature: the temperature at the middle of the HeatBattery (degrees Celsius).",
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "icon": "assets/icons/heatbattery-middle.svg",
+  "units": {
+    "en": "°C",
+    "nl": "°C"
+  },
+  "decimals": 1,
+  "step": 0.01,
+  "insights": true
+}

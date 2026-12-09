@@ -1,0 +1,21 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "HeatBattery charging",
+    "nl": "HeatBattery laadt"
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": null,
+  "icon": "assets/icons/watertank.svg",
+  "insights": true,
+  "insightsTitleTrue": {
+    "en": "Charging started",
+    "nl": "Laden gestart"
+  },
+  "insightsTitleFalse": {
+    "en": "Charging stopped",
+    "nl": "Laden gestopt"
+  },
+  "description": "Derived from the All-Electric mode. Hidden on the device (the mode tile says the same), kept for Flow and Insights."
+}

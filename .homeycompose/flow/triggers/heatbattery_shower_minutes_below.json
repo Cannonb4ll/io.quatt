@@ -1,0 +1,43 @@
+{
+  "title": {
+    "en": "Shower minutes drop below",
+    "nl": "Doucheminuten zakken onder"
+  },
+  "titleFormatted": {
+    "en": "Shower minutes drop below [[minutes]]",
+    "nl": "Doucheminuten zakken onder [[minutes]]"
+  },
+  "tokens": [
+    {
+      "name": "shower_minutes",
+      "type": "number",
+      "title": {
+        "en": "Shower minutes",
+        "nl": "Doucheminuten"
+      },
+      "example": 19
+    }
+  ],
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=quatt_heatbattery"
+    },
+    {
+      "name": "minutes",
+      "type": "number",
+      "title": {
+        "en": "Minutes",
+        "nl": "Minuten"
+      },
+      "min": 0,
+      "max": 120,
+      "step": 1,
+      "placeholder": {
+        "en": "20",
+        "nl": "20"
+      }
+    }
+  ]
+}

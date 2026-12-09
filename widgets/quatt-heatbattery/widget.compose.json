@@ -1,0 +1,20 @@
+{
+  "name": {
+    "en": "Quatt HeatBattery",
+    "nl": "Quatt HeatBattery"
+  },
+  "devices": {
+    "type": "app",
+    "singular": true,
+    "filter": {
+      "capabilities": "measure_heatbattery_shower_minutes"
+    }
+  },
+  "api": {
+    "getStatus": {
+      "method": "GET",
+      "path": "/:deviceId"
+    }
+  },
+  "height": 260
+}

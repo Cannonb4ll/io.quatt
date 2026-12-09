@@ -1,6 +1,7 @@
 {
   "pair": {
     "error_notAQuattDevice": "A manual IP address has been entered, but this does not appear to be a Quatt device. Please check the IP address and try again.",
+    "error_notAllElectric": "A Quatt CiC was found, but it reports no All-Electric data (HeatBattery). This device is only for Quatt All-Electric systems.",
     "manual": {
       "title": "Enter Quatt CiC IP Address",
       "description": "Automatic discovery failed, please enter the IP address of your Quatt CiC below.",

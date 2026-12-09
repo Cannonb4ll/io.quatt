@@ -1,0 +1,52 @@
+{
+  "title": {
+    "en": "All-Electric mode changed",
+    "nl": "All-Electric-toestand veranderd"
+  },
+  "hint": {
+    "en": "Starts when the mode of the indoor unit changes, for example from idle to charging.",
+    "nl": "Start wanneer de toestand van de binnenunit verandert, bijvoorbeeld van rust naar laden."
+  },
+  "tokens": [
+    {
+      "name": "mode",
+      "type": "string",
+      "title": {
+        "en": "Mode",
+        "nl": "Toestand"
+      },
+      "example": {
+        "en": "Charge - normal",
+        "nl": "Laden - normaal"
+      }
+    },
+    {
+      "name": "mode_id",
+      "type": "number",
+      "title": {
+        "en": "Mode number",
+        "nl": "Toestandnummer"
+      },
+      "example": 2
+    },
+    {
+      "name": "previous_mode",
+      "type": "string",
+      "title": {
+        "en": "Previous mode",
+        "nl": "Vorige toestand"
+      },
+      "example": {
+        "en": "Idle",
+        "nl": "Rust"
+      }
+    }
+  ],
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=quatt_heatbattery"
+    }
+  ]
+}
