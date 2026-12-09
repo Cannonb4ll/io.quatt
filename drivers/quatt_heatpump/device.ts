@@ -164,10 +164,15 @@ class QuattHeatpump extends Homey.Device {
         }
     }
 
-    async initCapabilities() {
+    /**
+     * @param stats data.json the caller already fetched; without it, this fetches it. Passing it
+     *              in keeps a poll at one request, so a failed second request can't turn a
+     *              successful poll into an outage (and a subnet scan).
+     */
+    async initCapabilities(stats?: CicStats) {
         this.log('Initializing capabilities for Quatt Heatpump device');
 
-        const cicStats = await this.quattClient.getCicStats();
+        const cicStats = stats ?? await this.quattClient.getCicStats();
 
         if (!cicStats) {
             this.log('Unable to fetch data from Quatt CiC for capabilities initialization');
@@ -213,6 +218,24 @@ class QuattHeatpump extends Homey.Device {
      */
     async onAdded() {
         this.log('Quatt Heatpump has been added');
+    }
+
+    /**
+     * Stop polling once the device is gone. Otherwise a deleted CiC that can't be reached keeps
+     * polling, and scanning the subnet, until the app restarts.
+     */
+    async onDeleted() {
+        this.stopPolling();
+    }
+
+    async onUninit() {
+        this.stopPolling();
+    }
+
+    private stopPolling() {
+        if (this.onPollInterval) {
+            clearInterval(this.onPollInterval);
+        }
     }
 
 
@@ -267,7 +290,7 @@ class QuattHeatpump extends Homey.Device {
             }
 
             if (!this.capabilitiesUpdated) {
-                await this.initCapabilities();
+                await this.initCapabilities(cicStats);
             }
 
             return await this.updateAllCapabilities(cicStats);
@@ -307,7 +330,7 @@ class QuattHeatpump extends Homey.Device {
             }
 
             if (!this.capabilitiesUpdated) {
-                await this.initCapabilities();
+                await this.initCapabilities(cicStats);
             }
 
             const success = await this.updateAllCapabilities(cicStats);
@@ -846,11 +869,12 @@ class QuattHeatpump extends Homey.Device {
 
     /**
      * Scan for the CiC with an increasing delay between scans (1 minute, doubling up to 15 minutes),
-     * because a full subnet scan opens a connection to every address on the network.
+     * because a full subnet scan opens a connection to every address on the network. The first
+     * scan runs straight away; rediscoveryAttempts counts the scans done so far.
      */
     private async rediscoverQuattCiCThrottled() {
         const delay = Math.min(
-            QuattHeatpump.REDISCOVERY_MIN_DELAY_MS * Math.pow(2, this.rediscoveryAttempts),
+            QuattHeatpump.REDISCOVERY_MIN_DELAY_MS * Math.pow(2, this.rediscoveryAttempts - 1),
             QuattHeatpump.REDISCOVERY_MAX_DELAY_MS
         );
         const now = Date.now();
